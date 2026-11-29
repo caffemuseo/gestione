@@ -318,7 +318,7 @@
                             <button type="button" onclick="chiudiModalTavolo()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-2 rounded-xl text-xs border border-slate-700 transition active:scale-95 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-arrow-left text-slate-400"></i> Chiudi Scheda
                             </button>
-                            <button type="button" onclick="chiudiConto()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-2 rounded-xl text-xs uppercase tracking-wide transition shadow-lg active:scale-95 flex items-center justify-center gap-1.5">
+                            <button type="button" id="btn-chiudi-conto" onclick="chiudiConto()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-2 rounded-xl text-xs uppercase tracking-wide transition shadow-lg active:scale-95 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-check"></i> Pagato / Libera
                             </button>
                         </div>
@@ -621,6 +621,22 @@
         </div>
     </div>
 
+    <div id="modal-prenotazione" class="hidden fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl">
+            <h3 id="pren-titolo" class="text-base font-bold text-red-300 mb-3"></h3>
+            <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Nome</label>
+            <input id="pren-nome" type="text" maxlength="40" placeholder="Es. Giulia" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 mb-3 focus:outline-none focus:border-red-500">
+            <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Ora (facoltativa)</label>
+            <input id="pren-ora" type="text" inputmode="decimal" placeholder="es. 13:30" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 mb-3 focus:outline-none focus:border-red-500">
+            <div id="pren-anticipo" class="mb-4"></div>
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button type="button" onclick="chiudiPrenotazione()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Annulla</button>
+                <button type="button" onclick="salvaPrenotazione()" class="bg-red-600 hover:bg-red-500 text-white font-black py-2.5 rounded-xl text-xs transition">Salva</button>
+            </div>
+            <button id="pren-elimina" type="button" onclick="eliminaPrenotazione()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-rose-300 font-bold py-2.5 rounded-xl text-xs transition"><i class="fa-solid fa-trash mr-1"></i> Elimina prenotazione</button>
+        </div>
+    </div>
+
     <div id="modal-login-cloud" class="hidden fixed inset-0 z-[80] bg-slate-950/95 flex items-center justify-center p-4">
         <div class="w-full max-w-xs bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl">
             <h3 class="text-base font-bold text-amber-400 mb-1">Accesso al Cloud</h3>
@@ -749,6 +765,7 @@
         let primoCaricamentoCompletato = false;
 
         const NUM_ASPORTO = 10;
+        const NUM_PRENOTATI = 10; // ordini anticipati di prenotazioni (id 2001..2010)
 
         // ---- Bozze (righe non ancora inviate) e coda di sincronizzazione ----
         function bozzaValida(o) {
@@ -768,10 +785,15 @@
             const a = [];
             for (let i = 1; i <= appData.totalTavoli; i++) a.push(i);
             for (let i = 1; i <= NUM_ASPORTO; i++) a.push(1000 + i);
+            for (let i = 1; i <= NUM_PRENOTATI; i++) a.push(2000 + i);
             return a;
         }
 
         function nomeTavolo(id) {
+            if (Number(id) > 2000) {
+                const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
+                return t && t.tavoloRif ? `Tavolo ${t.tavoloRif} (prenotato)` : `Prenotazione ${Number(id) - 2000}`;
+            }
             return Number(id) > 1000 ? `Asporto ${Number(id) - 1000}` : `Tavolo ${id}`;
         }
 
@@ -834,8 +856,18 @@
             return Array.from(mappa.values());
         }
 
-        function creaTavoloLibero(id) {
+        function normalizzaPrenotazione(p) {
+            if (!p || typeof p !== "object") return null;
+            const nome = String(p.nome || "").trim().slice(0, 40);
+            const ora = String(p.ora || "").trim().slice(0, 5);
+            if (!nome && !ora) return null;
+            return { nome, ora, creata: Number(p.creata) || Date.now(), slot: Number(p.slot) || null, arrivata: Boolean(p.arrivata) };
+        }
+
+        function creaTavoloLibero(id, prenotazione, tavoloRif) {
             return {
+                prenotazione: normalizzaPrenotazione(prenotazione),
+                tavoloRif: Number(tavoloRif) || null,
                 id: Number(id),
                 stato: "libero",
                 ordini: [],
@@ -858,6 +890,8 @@
             const isOccupato = ordiniArr.length > 0;
             return {
                 id: Number(id),
+                prenotazione: normalizzaPrenotazione(raw.prenotazione),
+                tavoloRif: Number(raw.tavoloRif) || null,
                 stato: isOccupato ? "occupato" : "libero",
                 ordini: ordiniArr,
                 statoCucina: isOccupato && ["in_attesa", "pronto"].includes(raw.statoCucina) ? raw.statoCucina : null,
@@ -1535,6 +1569,7 @@
                 const tav = getTavolo(i);
                 const occupato = Array.isArray(tav.ordini) && tav.ordini.length > 0 && tav.stato !== "libero";
                 const totaleTavolo = sommaEuro(tav.ordini);
+                if (i > 2000) continue; // gli ordini anticipati non compaiono sulla mappa
                 if (i > 1000 && !occupato) continue;
 
                 const statoStile = occupato
@@ -1559,6 +1594,18 @@
                     }
                 }
 
+                if (i <= 1000) {
+                    if (tav.prenotazione) {
+                        const pr = tav.prenotazione;
+                        let nAnt = 0;
+                        if (pr.slot) { const sl = getTavolo(pr.slot); if (sl.tavoloRif === i) nAnt = sl.ordini.filter(o => !o.bozza).length; }
+                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center gap-1 max-w-full bg-red-600/25 border border-red-500 text-red-100 font-bold text-[10px] px-1.5 py-0.5 rounded-full" title="Prenotazione"><span class="w-2 h-2 rounded-full bg-red-500 shrink-0 ${prenotazioneImminente(pr) ? "animate-pulse" : ""}"></span><span class="truncate">${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}</span></button>`;
+                        if (nAnt > 0) badgesHTML += `<span class="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full" title="Ordine anticipato già mandato"><i class="fa-solid fa-utensils"></i> ${nAnt} anticipo</span>`;
+                    } else {
+                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center justify-center w-6 h-5 text-slate-300/70 border border-slate-500/50 rounded-full text-[10px]" title="Prenota"><i class="fa-solid fa-calendar-plus"></i></button>`;
+                    }
+                }
+
                 const card = document.createElement("div");
                 card.className = `border-2 rounded-2xl p-3.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
                 card.onclick = () => apriModalTavolo(i);
@@ -1578,6 +1625,201 @@
                 `;
                 (i > 1000 ? contAsporto : container).appendChild(card);
             }
+        }
+
+        // ---- Prenotazioni tavolo ----
+        let prenotazioneTavoloId = null;
+
+        function oraInTimestamp(ora, riferimentoTs) {
+            const m = String(ora || "").match(/^(\d{2}):(\d{2})$/);
+            if (!m) return null;
+            const d = new Date(riferimentoTs);
+            d.setHours(+m[1], +m[2], 0, 0);
+            return d.getTime();
+        }
+
+        // La prenotazione è "usata" solo se il primo ordine del tavolo è stato fatto vicino all'ora prenotata
+        // (da 45 minuti prima a 3 ore dopo). Un cliente che si siede alle 10 non consuma la prenotazione delle 13.
+        // Senza ora indicata non posso saperlo: resta finché non la elimini.
+        function prenotazioneConsumata(pren, primoOrdineTs) {
+            if (!pren || !primoOrdineTs) return false;
+            const t = oraInTimestamp(pren.ora, primoOrdineTs);
+            if (t === null) return false;
+            return primoOrdineTs >= t - 45 * 60000 && primoOrdineTs <= t + 3 * 3600000;
+        }
+
+        // Pallino che pulsa da 30 minuti prima fino a 1 ora dopo l'ora prenotata
+        function prenotazioneImminente(pren) {
+            const t = oraInTimestamp(pren && pren.ora, Date.now());
+            if (t === null) return false;
+            const adesso = Date.now();
+            return adesso >= t - 30 * 60000 && adesso <= t + 60 * 60000;
+        }
+
+        setInterval(() => { try { renderizzaTavoli(); } catch (e) {} }, 60000);
+
+        function normalizzaOraTesto(txt) {
+            const t = String(txt || "").trim();
+            if (!t) return "";
+            let h, m, mt;
+            if ((mt = t.match(/^(\d{1,2})\s*[:.,hH]\s*(\d{1,2})?$/))) {
+                h = +mt[1];
+                m = mt[2] === undefined ? 0 : (mt[2].length === 1 ? +mt[2] * 10 : +mt[2]);
+            } else if ((mt = t.match(/^(\d{1,2})$/))) {
+                h = +mt[1]; m = 0;
+            } else if ((mt = t.match(/^(\d{1,2})(\d{2})$/))) {
+                h = +mt[1]; m = +mt[2];
+            } else return null;
+            if (h > 23 || m > 59) return null;
+            return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+        }
+
+        // Slot dell'ordine anticipato collegato alla prenotazione di un tavolo (o null)
+        function slotDiPrenotazione(idTavolo) {
+            const tav = getTavolo(idTavolo);
+            const sid = tav.prenotazione && tav.prenotazione.slot;
+            if (!sid) return null;
+            const sl = getTavolo(sid);
+            return sl.tavoloRif === Number(idTavolo) ? sl : null;
+        }
+
+        function apriPrenotazione(id) {
+            prenotazioneTavoloId = id;
+            const tav = getTavolo(id);
+            document.getElementById("pren-titolo").textContent = `Prenotazione • ${nomeTavolo(id)}`;
+            document.getElementById("pren-nome").value = tav.prenotazione ? tav.prenotazione.nome : "";
+            document.getElementById("pren-ora").value = tav.prenotazione ? tav.prenotazione.ora : "";
+            document.getElementById("pren-elimina").classList.toggle("hidden", !tav.prenotazione);
+
+            const box = document.getElementById("pren-anticipo");
+            if (!tav.prenotazione) {
+                box.innerHTML = `<p class="text-[11px] text-slate-500">Dopo aver salvato la prenotazione potrai aggiungere l'ordine anticipato (portate già scelte) da mandare subito in cucina/bar, senza occupare il tavolo.</p>`;
+            } else {
+                const sl = slotDiPrenotazione(id);
+                const n = sl ? sl.ordini.length : 0;
+                box.innerHTML = `
+                    <button type="button" onclick="apriOrdineAnticipato(${id})" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-xs transition mb-2"><i class="fa-solid fa-utensils mr-1"></i> Ordine anticipato${n ? ` (${n} articoli)` : ""}</button>
+                    ${n ? `<button type="button" onclick="bloccaTavoloPrenotato(${id})" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs transition"><i class="fa-solid fa-lock mr-1"></i> Blocca tavolo (è arrivata)</button>` : ""}`;
+            }
+            document.getElementById("modal-prenotazione").classList.remove("hidden");
+        }
+
+        function chiudiPrenotazione() {
+            document.getElementById("modal-prenotazione").classList.add("hidden");
+            prenotazioneTavoloId = null;
+        }
+
+        function salvaPrenotazione() {
+            if (!prenotazioneTavoloId) return;
+            const nome = document.getElementById("pren-nome").value.trim();
+            if (!nome) { alert("Scrivi il nome della prenotazione."); return; }
+            const ora = normalizzaOraTesto(document.getElementById("pren-ora").value);
+            if (ora === null) { alert("Ora non valida (es. 13:30)."); return; }
+            const id = prenotazioneTavoloId;
+            const tav = getTavolo(id);
+            const vecchia = tav.prenotazione;
+            tav.prenotazione = {
+                nome, ora,
+                creata: vecchia ? vecchia.creata : Date.now(),
+                slot: vecchia ? (vecchia.slot || null) : null,
+                arrivata: vecchia ? Boolean(vecchia.arrivata) : false
+            };
+            const sl = slotDiPrenotazione(id);
+            if (sl) {
+                sl.prenotazione = normalizzaPrenotazione(tav.prenotazione);
+                salvaTavoloSuCloud(sl.id);
+            }
+            chiudiPrenotazione();
+            salvaTavoloSuCloud(id);
+            renderizzaTavoli();
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
+        }
+
+        function eliminaPrenotazione() {
+            if (!prenotazioneTavoloId) return;
+            const id = prenotazioneTavoloId;
+            const tav = getTavolo(id);
+            const sl = slotDiPrenotazione(id);
+            if (sl && sl.ordini.length > 0) {
+                alert("C'è un ordine anticipato già nel sistema. Prima bloccalo sul tavolo, oppure svuotalo da \"Ordine anticipato\", poi elimina la prenotazione.");
+                return;
+            }
+            if (sl) {
+                appData.tavoli[keyTavolo(sl.id)] = creaTavoloLibero(sl.id);
+                salvaTavoloSuCloud(sl.id);
+            }
+            tav.prenotazione = null;
+            chiudiPrenotazione();
+            salvaTavoloSuCloud(id);
+            renderizzaTavoli();
+        }
+
+        // Apre l'ordine anticipato: un ordine vero (va in cucina/bar) ma separato dal tavolo, che resta libero
+        function apriOrdineAnticipato(id) {
+            const tav = getTavolo(id);
+            if (!tav.prenotazione) { alert("Salva prima la prenotazione."); return; }
+            let sl = slotDiPrenotazione(id);
+            if (!sl) {
+                let libero = 0;
+                for (let i = 1; i <= NUM_PRENOTATI; i++) {
+                    const t = getTavolo(2000 + i);
+                    if (t.ordini.length === 0 && !t.tavoloRif) { libero = 2000 + i; break; }
+                }
+                if (!libero) { alert("Ci sono troppi ordini anticipati aperti."); return; }
+                sl = getTavolo(libero);
+                sl.tavoloRif = Number(id);
+                tav.prenotazione.slot = libero;
+                salvaTavoloSuCloud(id);
+            }
+            sl.prenotazione = normalizzaPrenotazione(getTavolo(id).prenotazione);
+            const slotId = sl.id;
+            salvaTavoloSuCloud(slotId);
+            chiudiPrenotazione();
+            apriModalTavolo(slotId);
+        }
+
+        // Quando arriva il cliente: l'ordine anticipato passa sul tavolo, che diventa occupato (rosso)
+        function bloccaTavoloPrenotato(id) {
+            const tav = getTavolo(id);
+            const sl = slotDiPrenotazione(id);
+            if (!tav.prenotazione || !sl || sl.ordini.length === 0) { alert("Non c'è un ordine anticipato da trasferire."); return; }
+            if (tav.ordini.length > 0) { alert(`Il ${nomeTavolo(id)} ha ancora un ordine aperto: chiudi prima quel conto.`); return; }
+            if (!confirm(`Bloccare il ${nomeTavolo(id)} per ${tav.prenotazione.nome}?\n\nL'ordine anticipato (${sl.ordini.length} articoli) passa sul tavolo, che diventa occupato.`)) return;
+
+            const slotId = sl.id;
+            const nome = tav.prenotazione.nome;
+            const nuovo = JSON.parse(JSON.stringify(sl));
+            nuovo.tavoloRif = null;
+            nuovo.prenotazione = { nome, ora: tav.prenotazione.ora, creata: tav.prenotazione.creata, slot: null, arrivata: true };
+            nuovo.oraApertura = oraCorrenteStr();
+            chiudiPrenotazione();
+            appData.tavoli[keyTavolo(id)] = normalizzaOggettoTavolo(nuovo, id);
+            appData.tavoli[keyTavolo(slotId)] = creaTavoloLibero(slotId);
+            salvaTavoloSuCloud(id);
+            salvaTavoloSuCloud(slotId);
+            renderizzaTavoli();
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
+            mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} BLOCCATO PER ${nome.toUpperCase()}`);
+        }
+
+        // Testo "Giulia 13:00" da mostrare in cucina/bar: sempre per gli ordini anticipati, per i tavoli solo se
+        // la prenotazione riguarda davvero quell'ordine (bloccato per lei, o ordine fatto vicino all'ora prenotata)
+        function prenTestoReparto(tav) {
+            const pr = tav && tav.prenotazione;
+            if (!pr) return "";
+            if (!(Number(tav.id) > 2000) && !pr.arrivata) {
+                const ts = (tav.ordini || []).map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
+                if (!prenotazioneConsumata(pr, ts.length ? Math.min(...ts) : 0)) return "";
+            }
+            return `${pr.nome}${pr.ora ? " " + pr.ora : ""}`;
+        }
+
+        function prenChipHTML(tav) {
+            const t = prenTestoReparto(tav);
+            if (!t) return "";
+            return `<span class="inline-flex items-center gap-1.5 ml-2 align-middle text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(t)}</span>`;
         }
 
         function tavoliOccupatiOltre(n) {
@@ -1666,7 +1908,7 @@
                 salvaTavoloSuCloud(idTavolo);
             }
 
-            document.getElementById("modal-tavolo-titolo").textContent = `${nomeTavolo(idTavolo)}`;
+            document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione ? `${nomeTavolo(idTavolo)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}` : `${nomeTavolo(idTavolo)}`;
             document.getElementById("modal-tavolo-operatore").textContent = `Op: ${appData.operatoreCorrente}`;
 
             if (categoriaSelezionataIndex >= appData.menu.length) {
@@ -1677,6 +1919,7 @@
             renderizzaProdottiTab();
             renderizzaListaOrdiniTavolo();
 
+            document.getElementById("btn-chiudi-conto").classList.toggle("hidden", Number(idTavolo) > 2000);
             document.getElementById("modal-tavolo").classList.remove("hidden");
         }
 
@@ -1686,7 +1929,7 @@
                 if (tav.ordini.some(o => o.bozza)) {
                     if (!confirm("Ci sono articoli non inviati: chiudendo la scheda verranno eliminati. Chiudere senza inviare?")) return;
                     tav.ordini = tav.ordini.filter(o => !o.bozza);
-                    if (tav.ordini.length === 0) appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId);
+                    if (tav.ordini.length === 0) appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif);
                 }
             }
             tavoloSelezionatoId = null;
@@ -1921,7 +2164,7 @@
             if (riga && (riga.inviatoCucina || riga.inviatoBar) && !confirm("Questa riga è già stata inviata a cucina/bar. Rimuoverla comunque?")) return;
             tav.ordini.splice(index, 1);
             if (tav.ordini.length === 0) {
-                appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId);
+                appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif);
             }
             salvaTavoloSuCloud(tavoloSelezionatoId);
             renderizzaListaOrdiniTavolo();
@@ -2058,7 +2301,10 @@
                 appData.storico.unshift(recordStorico);
                 
 
-                appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo);
+                const tsRighe = tav.ordini.map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
+                const primoTs = tsRighe.length ? Math.min(...tsRighe) : 0;
+                const prenRimasta = (tav.prenotazione && (tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs))) ? null : tav.prenotazione;
+                appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
 
                 salvaTavoloSuCloud(idTavolo);
                 if (isFirebaseInitialized && db) {
@@ -2302,8 +2548,8 @@
 
                     const listaHTML = articoliCucina.map((art, nr) => { const f = infoFatto("cucina", tav, art, filtrati); return `
                         <li class="${f.cls}" onclick="${f.onclick}">
-                            <span class="inline-flex items-center justify-center w-7 h-7 md:w-10 md:h-10 mr-2 rounded-full bg-amber-500 text-slate-950 font-black text-sm md:text-xl align-middle">${nr + 1}</span><span class="font-bold ${f.tutte ? "text-white" : "text-slate-100"} text-lg md:text-2xl">${art.quantita > 1 ? `${art.quantita}× ` : ""}${esc(art.nome)}</span>${f.chip}
-                            ${art.nota ? `<p class="text-base md:text-xl ${f.tutte ? "text-amber-200" : "text-amber-400"} font-semibold mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(art.nota)}</p>` : ""}
+                            <span class="inline-flex items-center justify-center w-7 h-7 md:w-10 md:h-10 mr-2 rounded-full bg-amber-500 text-slate-950 font-black text-sm md:text-xl align-middle">${nr + 1}</span><span class="font-bold ${f.testo} text-lg md:text-2xl">${art.quantita > 1 ? `${art.quantita}× ` : ""}${esc(art.nome)}</span>${f.chip}
+                            ${art.nota ? `<p class="text-base md:text-xl ${f.tutte ? "text-amber-200" : (f.parziale ? "text-amber-900" : "text-amber-400")} font-semibold mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(art.nota)}</p>` : ""}
                         </li>
                     `; }).join("");
 
@@ -2314,7 +2560,7 @@
                         <div>
                             <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
                                 <div>
-                                    <span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>
+                                    <span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
                                     ${tav.oraInvioCucina ? `<span class="text-sm md:text-base text-slate-400 ml-2"><i class="fa-regular fa-clock"></i> ${tav.oraInvioCucina}</span>${badgeAttesa(tav.tsInvioCucina)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -2353,11 +2599,14 @@
             const fatte = righe.filter(o => o[key]).length;
             const tutte = righe.length > 0 && fatte >= righe.length;
             const uuids = righe.map(o => o.uuid).join(",");
-            const cls = "py-2.5 border-b last:border-0 cursor-pointer select-none rounded-lg px-2 -mx-2 transition " + (tutte ? "bg-red-600 border-red-400" : "border-slate-800");
+            const parziale = fatte > 0 && !tutte;
+            const cls = "py-2.5 border-b last:border-0 cursor-pointer select-none rounded-lg px-2 -mx-2 transition " +
+                (tutte ? "bg-red-600 border-red-400" : (parziale ? "bg-yellow-400 border-yellow-300" : "border-slate-800"));
             const chip = tutte
                 ? '<span class="ml-2 bg-white text-red-700 text-xs md:text-base font-black px-2 py-0.5 rounded-full">FATTO</span>'
-                : (fatte > 0 ? `<span class="ml-2 bg-amber-500 text-slate-950 text-xs md:text-base font-black px-2 py-0.5 rounded-full">${fatte}/${righe.length}</span>` : "");
-            return { cls, chip, tutte, onclick: `toggleFatto('${reparto}', ${tav.id}, '${uuids}')` };
+                : (parziale ? `<span class="ml-2 bg-slate-950 text-yellow-300 text-xs md:text-base font-black px-2 py-0.5 rounded-full">${fatte}/${righe.length}</span>` : "");
+            const testo = tutte ? "text-white" : (parziale ? "text-slate-950" : "text-slate-100");
+            return { cls, chip, tutte, parziale, testo, onclick: `toggleFatto('${reparto}', ${tav.id}, '${uuids}')` };
         }
 
         function toggleFatto(reparto, idTavolo, uuids) {
@@ -2587,8 +2836,8 @@
 
                     const listaHTML = articoliBar.map((art, nr) => { const f = infoFatto("bar", tav, art, filtrati); return `
                         <li class="${f.cls}" onclick="${f.onclick}">
-                            <span class="inline-flex items-center justify-center w-7 h-7 md:w-10 md:h-10 mr-2 rounded-full bg-sky-500 text-slate-950 font-black text-sm md:text-xl align-middle">${nr + 1}</span><span class="font-bold ${f.tutte ? "text-white" : "text-slate-100"} text-lg md:text-2xl">${art.quantita > 1 ? `${art.quantita}× ` : ""}${esc(art.nome)}</span>${f.chip}
-                            ${art.nota ? `<p class="text-base md:text-xl ${f.tutte ? "text-sky-100" : "text-sky-400"} font-semibold mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(art.nota)}</p>` : ""}
+                            <span class="inline-flex items-center justify-center w-7 h-7 md:w-10 md:h-10 mr-2 rounded-full bg-sky-500 text-slate-950 font-black text-sm md:text-xl align-middle">${nr + 1}</span><span class="font-bold ${f.testo} text-lg md:text-2xl">${art.quantita > 1 ? `${art.quantita}× ` : ""}${esc(art.nome)}</span>${f.chip}
+                            ${art.nota ? `<p class="text-base md:text-xl ${f.tutte ? "text-sky-100" : (f.parziale ? "text-sky-900" : "text-sky-400")} font-semibold mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(art.nota)}</p>` : ""}
                         </li>
                     `; }).join("");
 
@@ -2599,7 +2848,7 @@
                         <div>
                             <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
                                 <div>
-                                    <span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>
+                                    <span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
                                     ${tav.oraInvioBar ? `<span class="text-sm md:text-base text-slate-400 ml-2"><i class="fa-regular fa-clock"></i> ${tav.oraInvioBar}</span>${badgeAttesa(tav.tsInvioBar)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -2988,6 +3237,7 @@
             areaStampa.innerHTML = `
                 <div style="text-align:center; font-weight:bold; font-size:18px;">*** TICKET ${reparto} ***</div>
                 <div style="text-align:center; font-weight:bold; font-size:20px; margin:4px 0;">${nomeTavolo(tav.id).toUpperCase()}</div>
+                ${prenTestoReparto(tav) ? `<div style="text-align:center; font-weight:bold; font-size:15px; margin-bottom:4px;">PRENOTATO: ${esc(prenTestoReparto(tav))}</div>` : ""}
                 <div>Ora: ${oraCorrenteStr()}</div>
                 <div>Cameriere: ${esc(tav.operatore || "--")}</div>
                 ${tav.notaOrdine ? `<div>NOTA: ${esc(tav.notaOrdine)}</div>` : ""}
