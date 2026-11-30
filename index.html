@@ -366,20 +366,18 @@
     <!-- MODALE DISPLAY CUCINA (KDS)                -->
     <!-- ========================================== -->
     <div id="modal-vista-cucina" class="hidden fixed inset-0 z-[60] bg-slate-950 flex flex-col">
-        <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-3">
+        <div class="px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="chiudiVistaCucina()" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 px-3 py-2 rounded-xl text-sm font-bold transition shrink-0 active:scale-95"><i class="fa-solid fa-arrow-left mr-1"></i> Ordini</button>
                 <i class="fa-solid fa-fire-burner text-amber-500 text-xl"></i>
-                <div>
+                <div class="min-w-0">
                     <h2 class="font-bold text-base text-slate-100 leading-none">Display Cucina</h2>
                     <span class="text-[10px] text-slate-400">Comande cucina in preparazione</span>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <div id="sel-riepilogo-cucina" class="flex items-center bg-slate-950 border border-slate-700 rounded-xl p-0.5 gap-0.5"></div>
                 <button type="button" id="btn-pronti-cucina" onclick="togglePannelloPronti('cucina')" class="bg-emerald-600/20 text-emerald-300 border border-emerald-600/40 px-3 py-2 rounded-xl text-xs font-bold transition">Pronti (0)</button>
-                <button type="button" onclick="chiudiVistaCucina()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition">
-                <i class="fa-solid fa-xmark mr-1"></i> Chiudi
-            </button>
             </div>
         </div>
 
@@ -394,20 +392,18 @@
     <!-- MODALE DISPLAY BAR                         -->
     <!-- ========================================== -->
     <div id="modal-vista-bar" class="hidden fixed inset-0 z-[60] bg-slate-950 flex flex-col">
-        <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-3">
+        <div class="px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="chiudiVistaBar()" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 px-3 py-2 rounded-xl text-sm font-bold transition shrink-0 active:scale-95"><i class="fa-solid fa-arrow-left mr-1"></i> Ordini</button>
                 <i class="fa-solid fa-mug-hot text-sky-400 text-xl"></i>
-                <div>
+                <div class="min-w-0">
                     <h2 class="font-bold text-base text-slate-100 leading-none">Display Bar</h2>
                     <span class="text-[10px] text-slate-400">Caffetteria & bevande in preparazione</span>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <div id="sel-riepilogo-bar" class="flex items-center bg-slate-950 border border-slate-700 rounded-xl p-0.5 gap-0.5"></div>
                 <button type="button" id="btn-pronti-bar" onclick="togglePannelloPronti('bar')" class="bg-emerald-600/20 text-emerald-300 border border-emerald-600/40 px-3 py-2 rounded-xl text-xs font-bold transition">Pronti (0)</button>
-                <button type="button" onclick="chiudiVistaBar()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition">
-                <i class="fa-solid fa-xmark mr-1"></i> Chiudi
-            </button>
             </div>
         </div>
 
@@ -968,38 +964,58 @@
             appData.tavoli = nuoviTavoli;
         }
 
-        function salvaTavoloSuCloud(idTavolo) {
-            if (isApplyingRemote) return;
+        const erroriScrittura = {};   // id tavolo -> ultimo errore di scrittura cloud
+        const ultimoRipush = {};      // id tavolo -> ultimo reinvio automatico dopo un ricaricamento dal cloud
+
+        // Fase 1: normalizza il tavolo e lo segna "da confermare dal cloud" (resta in coda finché Firebase non risponde OK)
+        function preparaScritturaTavolo(idTavolo) {
             const k = keyTavolo(idTavolo);
             appData.tavoli[k] = normalizzaOggettoTavolo(appData.tavoli[k], idTavolo);
             const upd = Date.now();
             appData.tavoli[k].updatedAt = upd;
-
-            // Segna il tavolo come "da confermare dal cloud": resta in coda finché Firebase non risponde OK,
-            // anche se il telefono si spegne o perde la rete.
             const pend = leggiPending();
             pend[idTavolo] = upd;
             scriviPending(pend);
-            localStorage.setItem("caffe_museo_pos_db", JSON.stringify(appData));
+            return { k, upd };
+        }
 
-            if (isFirebaseInitialized && db) {
-                const copiaCloud = JSON.parse(JSON.stringify(appData.tavoli[k]));
-                copiaCloud.ordini = copiaCloud.ordini.filter(o => !o.bozza);
-                const perCloud = normalizzaOggettoTavolo(copiaCloud, idTavolo);
-                perCloud.updatedAt = upd;
-                db.ref(`barData/tavoli/${k}`).set(perCloud, (err) => {
-                    if (err) {
-                        ultimoErroreFirebase = err.message || "Permesso negato su Firebase";
-                        aggiornaStatoCloudBadge("error");
-                        mostraNotificaBanner("ERRORE CLOUD: CONTROLLA REGOLE FIREBASE!");
-                    } else {
-                        ultimoErroreFirebase = "";
-                        aggiornaStatoCloudBadge("online");
-                        const p = leggiPending();
-                        if (p[idTavolo] === upd) { delete p[idTavolo]; scriviPending(p); }
-                    }
-                });
-            }
+        // Fase 2: scrive sul cloud
+        function inviaTavoloACloud(idTavolo, k, upd) {
+            if (!(isFirebaseInitialized && db)) return;
+            const copiaCloud = JSON.parse(JSON.stringify(appData.tavoli[k]));
+            copiaCloud.ordini = copiaCloud.ordini.filter(o => !o.bozza);
+            const perCloud = normalizzaOggettoTavolo(copiaCloud, idTavolo);
+            perCloud.updatedAt = upd;
+            db.ref(`barData/tavoli/${k}`).set(perCloud, (err) => {
+                if (err) {
+                    erroriScrittura[idTavolo] = Date.now();
+                    ultimoErroreFirebase = err.message || "Permesso negato su Firebase";
+                    aggiornaStatoCloudBadge("error");
+                    mostraNotificaBanner("ERRORE CLOUD: CONTROLLA REGOLE FIREBASE!");
+                } else {
+                    delete erroriScrittura[idTavolo];
+                    ultimoErroreFirebase = "";
+                    aggiornaStatoCloudBadge("online");
+                    const p = leggiPending();
+                    if (p[idTavolo] === upd) { delete p[idTavolo]; scriviPending(p); }
+                }
+            });
+        }
+
+        function salvaTavoloSuCloud(idTavolo) {
+            if (isApplyingRemote) return;
+            const r = preparaScritturaTavolo(idTavolo);
+            localStorage.setItem("caffe_museo_pos_db", JSON.stringify(appData));
+            inviaTavoloACloud(idTavolo, r.k, r.upd);
+        }
+
+        // Quando si modificano più tavoli insieme (es. tavolo + ordine anticipato) li prepara tutti PRIMA di scrivere:
+        // così l'eco del cloud sulla prima scrittura non sovrascrive le modifiche locali delle altre.
+        function salvaTavoliInsieme(ids) {
+            if (isApplyingRemote) return;
+            const lista = [...new Set(ids)].map(id => ({ id, ...preparaScritturaTavolo(id) }));
+            localStorage.setItem("caffe_museo_pos_db", JSON.stringify(appData));
+            lista.forEach(x => inviaTavoloACloud(x.id, x.k, x.upd));
         }
 
         function salvaDati(idTavoloSpecifico = null) {
@@ -1260,7 +1276,13 @@
                                 const locUpd = Number(pendingNow[idNum]) || 0;
                                 if (locUpd > remUpd) {
                                     appData.tavoli[kk] = normalizzaOggettoTavolo(loc, loc.id);
-                                    daRipushare.push(loc.id);
+                                    const ora = Date.now();
+                                    const erroreRecente = erroriScrittura[loc.id] && (ora - erroriScrittura[loc.id] < 30000);
+                                    const ripushRecente = ultimoRipush[loc.id] && (ora - ultimoRipush[loc.id] < 5000);
+                                    if (!erroreRecente && !ripushRecente) {
+                                        ultimoRipush[loc.id] = ora;
+                                        daRipushare.push(loc.id);
+                                    }
                                 } else if (locUpd === remUpd) {
                                     appData.tavoli[kk] = normalizzaOggettoTavolo(loc, loc.id);
                                 } else {
@@ -1599,26 +1621,26 @@
                         const pr = tav.prenotazione;
                         let nAnt = 0;
                         if (pr.slot) { const sl = getTavolo(pr.slot); if (sl.tavoloRif === i) nAnt = sl.ordini.filter(o => !o.bozza).length; }
-                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center gap-1 max-w-full bg-red-600/25 border border-red-500 text-red-100 font-bold text-[10px] px-1.5 py-0.5 rounded-full" title="Prenotazione"><span class="w-2 h-2 rounded-full bg-red-500 shrink-0 ${prenotazioneImminente(pr) ? "animate-pulse" : ""}"></span><span class="truncate">${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}</span></button>`;
-                        if (nAnt > 0) badgesHTML += `<span class="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full" title="Ordine anticipato già mandato"><i class="fa-solid fa-utensils"></i> ${nAnt} anticipo</span>`;
+                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center gap-1.5 max-w-full bg-red-600/25 border border-red-500 text-red-100 font-bold text-sm px-2.5 py-1.5 rounded-xl active:scale-95 transition" title="Prenotazione"><span class="w-3 h-3 rounded-full bg-red-500 shrink-0 ${prenotazioneImminente(pr) ? "animate-pulse" : ""}"></span><span class="truncate">${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}</span></button>`;
+                        if (nAnt > 0) badgesHTML += `<span class="bg-amber-400 text-slate-950 font-black text-xs px-2 py-1.5 rounded-full" title="Ordine anticipato già mandato"><i class="fa-solid fa-utensils"></i> ${nAnt} anticipo</span>`;
                     } else {
-                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center justify-center w-6 h-5 text-slate-300/70 border border-slate-500/50 rounded-full text-[10px]" title="Prenota"><i class="fa-solid fa-calendar-plus"></i></button>`;
+                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center justify-center w-9 h-8 text-slate-100 bg-slate-700/60 border border-slate-400/60 rounded-xl text-base active:scale-95 transition" title="Prenota"><i class="fa-solid fa-calendar-plus"></i></button>`;
                     }
                 }
 
                 const card = document.createElement("div");
-                card.className = `border-2 rounded-2xl p-3.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
+                card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
                 card.onclick = () => apriModalTavolo(i);
 
                 card.innerHTML = `
-                    <div class="flex flex-col gap-1 mb-2">
+                    <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
                         <span class="font-bold text-base whitespace-nowrap ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>
-                        <div class="flex items-center gap-1 flex-wrap min-h-[20px]">${badgesHTML}</div>
+                        <div class="flex items-center gap-1 flex-wrap justify-end">${badgesHTML}</div>
                     </div>
-                    <div class="my-1.5">
-                        <span class="text-2xl font-black ${occupato ? "text-white" : "text-emerald-300/80"}">€ ${totaleTavolo.toFixed(2)}</span>
+                    <div class="my-0.5">
+                        <span class="text-xl font-black ${occupato ? "text-white" : "text-emerald-300/80"}">€ ${totaleTavolo.toFixed(2)}</span>
                     </div>
-                    <div class="flex items-center justify-between text-[11px] ${occupato ? "text-rose-200 border-rose-500/30" : "text-emerald-200/80 border-emerald-500/30"} pt-2 border-t">
+                    <div class="flex items-center justify-between text-[11px] ${occupato ? "text-rose-200 border-rose-500/30" : "text-emerald-200/80 border-emerald-500/30"} pt-1.5 border-t">
                         <span>${occupato ? `${tav.ordini.length} art. ${tav.oraApertura ? `• ${tav.oraApertura}` : ""}` : "Disponibile"}</span>
                         <span>${occupato ? esc(tav.operatore || "--") : "--"}</span>
                     </div>
@@ -1725,12 +1747,13 @@
                 arrivata: vecchia ? Boolean(vecchia.arrivata) : false
             };
             const sl = slotDiPrenotazione(id);
+            const daSalvare = [id];
             if (sl) {
                 sl.prenotazione = normalizzaPrenotazione(tav.prenotazione);
-                salvaTavoloSuCloud(sl.id);
+                daSalvare.push(sl.id);
             }
             chiudiPrenotazione();
-            salvaTavoloSuCloud(id);
+            salvaTavoliInsieme(daSalvare);
             renderizzaTavoli();
             renderizzaVistaCucina();
             renderizzaVistaBar();
@@ -1745,13 +1768,14 @@
                 alert("C'è un ordine anticipato già nel sistema. Prima bloccalo sul tavolo, oppure svuotalo da \"Ordine anticipato\", poi elimina la prenotazione.");
                 return;
             }
+            const daSalvare = [id];
             if (sl) {
                 appData.tavoli[keyTavolo(sl.id)] = creaTavoloLibero(sl.id);
-                salvaTavoloSuCloud(sl.id);
+                daSalvare.push(sl.id);
             }
             tav.prenotazione = null;
             chiudiPrenotazione();
-            salvaTavoloSuCloud(id);
+            salvaTavoliInsieme(daSalvare);
             renderizzaTavoli();
         }
 
@@ -1770,11 +1794,10 @@
                 sl = getTavolo(libero);
                 sl.tavoloRif = Number(id);
                 tav.prenotazione.slot = libero;
-                salvaTavoloSuCloud(id);
             }
-            sl.prenotazione = normalizzaPrenotazione(getTavolo(id).prenotazione);
+            sl.prenotazione = normalizzaPrenotazione(tav.prenotazione);
             const slotId = sl.id;
-            salvaTavoloSuCloud(slotId);
+            salvaTavoliInsieme([id, slotId]);
             chiudiPrenotazione();
             apriModalTavolo(slotId);
         }
@@ -1796,8 +1819,7 @@
             chiudiPrenotazione();
             appData.tavoli[keyTavolo(id)] = normalizzaOggettoTavolo(nuovo, id);
             appData.tavoli[keyTavolo(slotId)] = creaTavoloLibero(slotId);
-            salvaTavoloSuCloud(id);
-            salvaTavoloSuCloud(slotId);
+            salvaTavoliInsieme([id, slotId]);
             renderizzaTavoli();
             renderizzaVistaCucina();
             renderizzaVistaBar();
@@ -2406,6 +2428,13 @@
 
             const nuoveCucina = tav.ordini.filter(o => isProdottoCucina(o) && !o.inviatoCucina);
             const nuoveBar = tav.ordini.filter(o => isProdottoBar(o) && !o.inviatoBar);
+
+            const senzaReparto = tav.ordini.filter(o => o.bozza && !o.supplemento && !isProdottoCucina(o) && !isProdottoBar(o));
+            if (senzaReparto.length > 0) {
+                alert("Attenzione: questi prodotti non sono collegati né alla cucina né al bar e NON verranno mandati a nessuno:\n- " +
+                    [...new Set(senzaReparto.map(o => o.nome))].join("\n- ") +
+                    "\n\nControlla le impostazioni della categoria (Cucina/Bar) nel Pannello Admin.");
+            }
 
             if (nuoveCucina.length === 0 && nuoveBar.length === 0 && !tav.ordini.some(o => o.bozza)) {
                 verificaERinviaConCloud(idTavolo);
