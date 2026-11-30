@@ -1580,6 +1580,7 @@
         function renderizzaTavoli() {
             const container = document.getElementById("griglia-tavoli");
             if (!container) return;
+            ripristinaPrenotazioniDaSlot();
             const numTavoli = Math.max(1, parseInt(appData.totalTavoli, 10) || 8);
             document.getElementById("totale-tavoli-badge").textContent = numTavoli;
             document.getElementById("input-num-tavoli").value = numTavoli;
@@ -1679,6 +1680,20 @@
         }
 
         setInterval(() => { try { renderizzaTavoli(); } catch (e) {} }, 60000);
+
+        function ripristinaPrenotazioniDaSlot() {
+            if (isApplyingRemote) return;
+            const daSalvare = [];
+            for (let i = 1; i <= NUM_PRENOTATI; i++) {
+                const sl = getTavolo(2000 + i);
+                if (!sl.tavoloRif || sl.ordini.length === 0 || !sl.prenotazione) continue;
+                const t = getTavolo(sl.tavoloRif);
+                if (t.prenotazione) continue;
+                t.prenotazione = { nome: sl.prenotazione.nome, ora: sl.prenotazione.ora, creata: sl.prenotazione.creata, slot: sl.id, arrivata: false };
+                daSalvare.push(t.id);
+            }
+            if (daSalvare.length) salvaTavoliInsieme(daSalvare);
+        }
 
         function normalizzaOraTesto(txt) {
             const t = String(txt || "").trim();
@@ -2353,7 +2368,9 @@
 
                 const tsRighe = tav.ordini.map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
                 const primoTs = tsRighe.length ? Math.min(...tsRighe) : 0;
-                const prenRimasta = (tav.prenotazione && (tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs))) ? null : tav.prenotazione;
+                const anticipoPendente = slotDiPrenotazione(idTavolo);
+                const haAnticipo = Boolean(anticipoPendente && anticipoPendente.ordini.length > 0);
+                const prenRimasta = (tav.prenotazione && (haAnticipo || !(tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs)))) ? tav.prenotazione : null;
                 appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
 
                 salvaTavoloSuCloud(idTavolo);
