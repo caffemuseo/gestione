@@ -1630,7 +1630,7 @@
 
                 const card = document.createElement("div");
                 card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
-                card.onclick = () => apriModalTavolo(i);
+                card.onclick = () => clickTavolo(i);
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
@@ -1702,7 +1702,14 @@
             const sid = tav.prenotazione && tav.prenotazione.slot;
             if (!sid) return null;
             const sl = getTavolo(sid);
-            return sl.tavoloRif === Number(idTavolo) ? sl : null;
+            if (sl.tavoloRif === Number(idTavolo)) return sl;
+            // Recupero: collegamento perso (versioni precedenti) ma lo slot ha delle righe e non è di un altro tavolo
+            if (!sl.tavoloRif && sl.ordini.length > 0) {
+                sl.tavoloRif = Number(idTavolo);
+                if (!sl.prenotazione) sl.prenotazione = normalizzaPrenotazione(tav.prenotazione);
+                return sl;
+            }
+            return null;
         }
 
         function apriPrenotazione(id) {
@@ -1802,6 +1809,25 @@
             apriModalTavolo(slotId);
         }
 
+        // Porta l'ordine anticipato sul tavolo (che diventa occupato). Ritorna true se fatto.
+        function trasferisciOrdineAnticipato(id) {
+            const tav = getTavolo(id);
+            const sl = slotDiPrenotazione(id);
+            if (!tav.prenotazione || !sl || sl.ordini.length === 0 || tav.ordini.length > 0) return false;
+            const slotId = sl.id;
+            const nuovo = JSON.parse(JSON.stringify(sl));
+            nuovo.tavoloRif = null;
+            nuovo.prenotazione = { nome: tav.prenotazione.nome, ora: tav.prenotazione.ora, creata: tav.prenotazione.creata, slot: null, arrivata: true };
+            nuovo.oraApertura = oraCorrenteStr();
+            appData.tavoli[keyTavolo(id)] = normalizzaOggettoTavolo(nuovo, id);
+            appData.tavoli[keyTavolo(slotId)] = creaTavoloLibero(slotId);
+            salvaTavoliInsieme([id, slotId]);
+            renderizzaTavoli();
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
+            return true;
+        }
+
         // Quando arriva il cliente: l'ordine anticipato passa sul tavolo, che diventa occupato (rosso)
         function bloccaTavoloPrenotato(id) {
             const tav = getTavolo(id);
@@ -1809,21 +1835,23 @@
             if (!tav.prenotazione || !sl || sl.ordini.length === 0) { alert("Non c'è un ordine anticipato da trasferire."); return; }
             if (tav.ordini.length > 0) { alert(`Il ${nomeTavolo(id)} ha ancora un ordine aperto: chiudi prima quel conto.`); return; }
             if (!confirm(`Bloccare il ${nomeTavolo(id)} per ${tav.prenotazione.nome}?\n\nL'ordine anticipato (${sl.ordini.length} articoli) passa sul tavolo, che diventa occupato.`)) return;
-
-            const slotId = sl.id;
             const nome = tav.prenotazione.nome;
-            const nuovo = JSON.parse(JSON.stringify(sl));
-            nuovo.tavoloRif = null;
-            nuovo.prenotazione = { nome, ora: tav.prenotazione.ora, creata: tav.prenotazione.creata, slot: null, arrivata: true };
-            nuovo.oraApertura = oraCorrenteStr();
             chiudiPrenotazione();
-            appData.tavoli[keyTavolo(id)] = normalizzaOggettoTavolo(nuovo, id);
-            appData.tavoli[keyTavolo(slotId)] = creaTavoloLibero(slotId);
-            salvaTavoliInsieme([id, slotId]);
-            renderizzaTavoli();
-            renderizzaVistaCucina();
-            renderizzaVistaBar();
-            mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} BLOCCATO PER ${nome.toUpperCase()}`);
+            if (trasferisciOrdineAnticipato(id)) mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} BLOCCATO PER ${nome.toUpperCase()}`);
+        }
+
+        // Tocco sulla scheda di un tavolo: se è libero e c'è un ordine anticipato, chiede se il cliente è arrivato
+        function clickTavolo(i) {
+            if (Number(i) <= 1000) {
+                const tav = getTavolo(i);
+                const sl = slotDiPrenotazione(i);
+                if (tav.prenotazione && sl && sl.ordini.length > 0 && tav.ordini.length === 0) {
+                    if (confirm(`${nomeTavolo(i)}: c'è l'ordine anticipato di ${tav.prenotazione.nome} (${sl.ordini.length} articoli).\n\nIl cliente è arrivato?\nOK = porta l'ordine sul tavolo e aprilo\nAnnulla = apri il tavolo vuoto`)) {
+                        if (trasferisciOrdineAnticipato(i)) mostraNotificaBanner(`${nomeTavolo(i).toUpperCase()} BLOCCATO PER ${tav.prenotazione.nome.toUpperCase()}`);
+                    }
+                }
+            }
+            apriModalTavolo(i);
         }
 
         // Testo "Giulia 13:00" da mostrare in cucina/bar: sempre per gli ordini anticipati, per i tavoli solo se
