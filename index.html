@@ -900,6 +900,8 @@
                 oraInvioBar: isOccupato ? (raw.oraInvioBar || "") : "",
                 oraProntoBar: isOccupato ? (raw.oraProntoBar || "") : "",
                 tsInvioCucina: isOccupato ? (raw.tsInvioCucina || 0) : 0,
+                prioCucina: isOccupato ? (Number(raw.prioCucina) || null) : null,
+                prioBar: isOccupato ? (Number(raw.prioBar) || null) : null,
                 tsInvioBar: isOccupato ? (raw.tsInvioBar || 0) : 0,
                 notaOrdine: isOccupato ? String(raw.notaOrdine || "") : "",
                 updatedAt: raw.updatedAt || Date.now()
@@ -2493,14 +2495,14 @@
             if (!tav.operatore) tav.operatore = appData.operatoreCorrente;
 
             if (nuoveCucina.length > 0) {
-                if (tav.statoCucina !== "in_attesa") tav.tsInvioCucina = Date.now();
+                if (tav.statoCucina !== "in_attesa") { tav.tsInvioCucina = Date.now(); tav.prioCucina = null; }
                 tav.statoCucina = "in_attesa";
                 tav.oraInvioCucina = ora;
                 nuoveCucina.forEach(o => { o.inviatoCucina = true; o.prontoCucina = false; });
                 repartiInviati.push("CUCINA");
             }
             if (nuoveBar.length > 0) {
-                if (tav.statoBar !== "in_attesa") tav.tsInvioBar = Date.now();
+                if (tav.statoBar !== "in_attesa") { tav.tsInvioBar = Date.now(); tav.prioBar = null; }
                 tav.statoBar = "in_attesa";
                 tav.oraInvioBar = ora;
                 nuoveBar.forEach(o => { o.inviatoBar = true; o.prontoBar = false; });
@@ -2581,11 +2583,45 @@
             if (!ts) return "";
             const min = Math.floor((Date.now() - ts) / 60000);
             const col = min >= 10 ? "bg-rose-500 text-white" : min >= 5 ? "bg-amber-400 text-slate-950" : "bg-slate-800 text-slate-300";
-            return `<span class="ml-2 text-sm md:text-base font-black px-2 py-0.5 rounded-full ${col}">${min} min</span>`;
+            return `<span class="ml-2 text-sm md:text-base font-black px-2 py-0.5 rounded-full whitespace-nowrap ${col}">${min} min</span>`;
         }
 
         function ordinaCardPerAttesa(c) {
             [...c.children].sort((a, b) => (a.dataset.ts || 0) - (b.dataset.ts || 0)).forEach(x => c.appendChild(x));
+            // numero d'ordine (1, 2, 3…) nel riquadro arancione dell'intestazione
+            [...c.children].forEach((x, i) => {
+                const b = x.querySelector(".pos-ordine");
+                if (b) b.textContent = i + 1;
+            });
+        }
+
+        // Frecce ▲▼: sposta un ordine più su (più urgente) o più giù nella coda di cucina/bar
+        function spostaOrdineReparto(reparto, id, dir) {
+            const isC = reparto === "cucina";
+            const lista = idsTavoli().map(i => getTavolo(i))
+                .filter(t => t && (isC ? t.statoCucina : t.statoBar) === "in_attesa" && t.ordini.length > 0)
+                .map(t => ({ t, p: (isC ? (t.prioCucina || t.tsInvioCucina) : (t.prioBar || t.tsInvioBar)) || 0 }))
+                .sort((a, b) => a.p - b.p);
+            const idx = lista.findIndex(x => x.t.id === Number(id));
+            const j = idx + dir;
+            if (idx < 0 || j < 0 || j >= lista.length) return;
+
+            // valori di priorità (strettamente crescenti), poi scambio le due posizioni
+            const valori = lista.map(x => x.p);
+            for (let k = 1; k < valori.length; k++) if (valori[k] <= valori[k - 1]) valori[k] = valori[k - 1] + 1;
+            const nuovo = lista.slice();
+            [nuovo[idx], nuovo[j]] = [nuovo[j], nuovo[idx]];
+            const daSalvare = [];
+            nuovo.forEach((x, k) => {
+                const attuale = isC ? x.t.prioCucina : x.t.prioBar;
+                if (attuale !== valori[k]) {
+                    if (isC) x.t.prioCucina = valori[k]; else x.t.prioBar = valori[k];
+                    daSalvare.push(x.t.id);
+                }
+            });
+            if (daSalvare.length) salvaTavoliInsieme(daSalvare);
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
         }
 
         setInterval(() => { renderizzaVistaCucina(); renderizzaVistaBar(); }, 30000);
@@ -2628,16 +2664,17 @@
                     `; }).join("");
 
                     const card = document.createElement("div");
-                    card.dataset.ts = tav.tsInvioCucina || 0;
+                    card.dataset.ts = tav.prioCucina || tav.tsInvioCucina || 0;
                     card.className = "bg-slate-900 border-2 border-amber-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl";
                     card.innerHTML = `
                         <div>
-                            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
-                                <div>
-                                    <span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
-                                    ${tav.oraInvioCucina ? `<span class="text-sm md:text-base text-slate-400 ml-2"><i class="fa-regular fa-clock"></i> ${tav.oraInvioCucina}</span>${badgeAttesa(tav.tsInvioCucina)}` : ""}
+                            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-800 pb-2 mb-3">
+                                <div class="flex flex-wrap items-center gap-y-1">
+                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
+                                    ${tav.oraInvioCucina ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioCucina}</span>${badgeAttesa(tav.tsInvioCucina)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
+                                    <button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù"><i class="fa-solid fa-arrow-down"></i></button>
                                     <span class="text-xs bg-slate-800 text-slate-200 font-bold px-2 py-1 rounded-lg border border-slate-700">${filtrati.length} pz</span>
                                     <span class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-lg border border-slate-700">${esc(tav.operatore || "--")}</span>
                                     <button type="button" onclick="stampaTicketReparto(${tav.id}, 'CUCINA')" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 rounded-lg flex items-center justify-center transition active:scale-95" title="Stampa Ticket Cucina">
@@ -2717,7 +2754,7 @@
                 const tav = getTavolo(i);
                 if (!tav || tav.ordini.length === 0) continue;
                 if ((isCucina ? tav.statoCucina : tav.statoBar) !== "in_attesa") continue;
-                const ts = (isCucina ? tav.tsInvioCucina : tav.tsInvioBar) || 0;
+                const ts = (isCucina ? (tav.prioCucina || tav.tsInvioCucina) : (tav.prioBar || tav.tsInvioBar)) || 0;
                 tav.ordini.forEach(o => {
                     const dep = isCucina ? (isProdottoCucina(o) && o.inviatoCucina && !o.prontoCucina)
                                          : (isProdottoBar(o) && o.inviatoBar && !o.prontoBar);
@@ -2847,11 +2884,11 @@
             if (!tav) return;
             righePronte(tav, reparto).forEach(o => { if (reparto === "cucina") { o.prontoCucina = false; o.fattoCucina = false; } else { o.prontoBar = false; o.fattoBar = false; } });
             if (reparto === "cucina") {
-                if (tav.statoCucina !== "in_attesa") tav.tsInvioCucina = Date.now();
+                if (tav.statoCucina !== "in_attesa") { tav.tsInvioCucina = Date.now(); tav.prioCucina = null; }
                 tav.statoCucina = "in_attesa";
                 tav.oraInvioCucina = oraCorrenteStr();
             } else {
-                if (tav.statoBar !== "in_attesa") tav.tsInvioBar = Date.now();
+                if (tav.statoBar !== "in_attesa") { tav.tsInvioBar = Date.now(); tav.prioBar = null; }
                 tav.statoBar = "in_attesa";
                 tav.oraInvioBar = oraCorrenteStr();
             }
@@ -2916,16 +2953,17 @@
                     `; }).join("");
 
                     const card = document.createElement("div");
-                    card.dataset.ts = tav.tsInvioBar || 0;
+                    card.dataset.ts = tav.prioBar || tav.tsInvioBar || 0;
                     card.className = "bg-slate-900 border-2 border-sky-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl";
                     card.innerHTML = `
                         <div>
-                            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
-                                <div>
-                                    <span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
-                                    ${tav.oraInvioBar ? `<span class="text-sm md:text-base text-slate-400 ml-2"><i class="fa-regular fa-clock"></i> ${tav.oraInvioBar}</span>${badgeAttesa(tav.tsInvioBar)}` : ""}
+                            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-800 pb-2 mb-3">
+                                <div class="flex flex-wrap items-center gap-y-1">
+                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
+                                    ${tav.oraInvioBar ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioBar}</span>${badgeAttesa(tav.tsInvioBar)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
+                                    <button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù"><i class="fa-solid fa-arrow-down"></i></button>
                                     <span class="text-xs bg-slate-800 text-slate-200 font-bold px-2 py-1 rounded-lg border border-slate-700">${filtrati.length} pz</span>
                                     <span class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-lg border border-slate-700">${esc(tav.operatore || "--")}</span>
                                     <button type="button" onclick="stampaTicketReparto(${tav.id}, 'BAR')" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 rounded-lg flex items-center justify-center transition active:scale-95" title="Stampa Ticket Bar">
