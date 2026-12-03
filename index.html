@@ -1319,7 +1319,7 @@
                         isApplyingRemote = false;
                         ultimoErroreFirebase = "";
                         aggiornaStatoCloudBadge("online");
-                        [...new Set(daRipushare)].forEach(id => salvaTavoloSuCloud(id));
+                        if (daRipushare.length) salvaTavoliInsieme(daRipushare);
                     }, (err) => {
                         ultimoErroreFirebase = err.message || "Errore lettura Firebase";
                         aggiornaStatoCloudBadge("error");
@@ -2848,7 +2848,7 @@
                 toccati.add(tav.id);
                 rimaste--;
             });
-            toccati.forEach(id => salvaTavoloSuCloud(id));
+            if (toccati.size) salvaTavoliInsieme([...toccati]);
             renderizzaVistaCucina();
             renderizzaVistaBar();
         }
