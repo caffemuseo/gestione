@@ -139,6 +139,7 @@
             </div>
 
             <!-- Tasto Bar -->
+            <button type="button" onclick="apriRiepilogoPrenotazioni()" class="bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold" title="Riepilogo prenotazioni"><i class="fa-solid fa-calendar-check"></i> Prenotazioni</button>
             <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Display Bar">
                 <i class="fa-solid fa-mug-hot text-sky-400"></i>
                 <span class="hidden md:inline">Bar</span>
@@ -617,6 +618,14 @@
         </div>
     </div>
 
+    <div id="modal-riepilogo-pren" class="hidden fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl">
+            <h3 class="text-base font-bold text-red-300 mb-3">Riepilogo prenotazioni</h3>
+            <div id="riepilogo-pren-lista" class="max-h-[60vh] overflow-y-auto mb-3"></div>
+            <button type="button" onclick="document.getElementById('modal-riepilogo-pren').classList.add('hidden')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">Chiudi</button>
+        </div>
+    </div>
+
     <div id="modal-prenotazione" class="hidden fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl">
             <h3 id="pren-titolo" class="text-base font-bold text-red-300 mb-3"></h3>
@@ -624,6 +633,8 @@
             <input id="pren-nome" type="text" maxlength="40" placeholder="Es. Giulia" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 mb-3 focus:outline-none focus:border-red-500">
             <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Ora (facoltativa)</label>
             <input id="pren-ora" type="text" inputmode="decimal" placeholder="es. 13:30" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 mb-3 focus:outline-none focus:border-red-500">
+            <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Numero persone (facoltativo)</label>
+            <input id="pren-persone" type="number" inputmode="numeric" min="1" max="99" placeholder="es. 4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 mb-3 focus:outline-none focus:border-red-500">
             <div id="pren-anticipo" class="mb-4"></div>
             <div class="grid grid-cols-2 gap-2 mb-2">
                 <button type="button" onclick="chiudiPrenotazione()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Annulla</button>
@@ -857,7 +868,7 @@
             const nome = String(p.nome || "").trim().slice(0, 40);
             const ora = String(p.ora || "").trim().slice(0, 5);
             if (!nome && !ora) return null;
-            return { nome, ora, creata: Number(p.creata) || Date.now(), slot: Number(p.slot) || null, arrivata: Boolean(p.arrivata) };
+            return { nome, ora, persone: Number(p.persone) || null, creata: Number(p.creata) || Date.now(), slot: Number(p.slot) || null, arrivata: Boolean(p.arrivata) };
         }
 
         function creaTavoloLibero(id, prenotazione, tavoloRif) {
@@ -1653,6 +1664,18 @@
         }
 
         // ---- Prenotazioni tavolo ----
+        function apriRiepilogoPrenotazioni() {
+            const lista = Object.values(appData.tavoli)
+                .filter(t => t && t.prenotazione && Number(t.id) <= 1000)
+                .sort((a, b) => (a.prenotazione.ora || "99:99").localeCompare(b.prenotazione.ora || "99:99"));
+            const totale = lista.reduce((n, t) => n + (t.prenotazione.persone || 0), 0);
+            document.getElementById("riepilogo-pren-lista").innerHTML = lista.length ? lista.map(t => {
+                const p = t.prenotazione;
+                return `<div class="border-b border-slate-800 py-2 text-sm text-slate-100"><div class="font-bold">${esc(p.ora || "--:--")} • ${esc(p.nome)}</div><div class="text-xs text-slate-400">${p.persone ? p.persone + (p.persone === 1 ? " persona" : " persone") : "persone non indicate"} • ${esc(nomeTavolo(t.id))}${p.arrivata ? " • arrivata" : ""}</div></div>`;
+            }).join("") + `<p class="text-xs font-bold text-slate-300 pt-2">Prenotazioni: ${lista.length} • Persone indicate: ${totale}</p>` : `<p class="text-sm text-slate-400">Nessuna prenotazione.</p>`;
+            document.getElementById("modal-riepilogo-pren").classList.remove("hidden");
+        }
+
         let prenotazioneTavoloId = null;
 
         function oraInTimestamp(ora, riferimentoTs) {
@@ -1691,7 +1714,7 @@
                 if (!sl.tavoloRif || sl.ordini.length === 0 || !sl.prenotazione) continue;
                 const t = getTavolo(sl.tavoloRif);
                 if (t.prenotazione) continue;
-                t.prenotazione = { nome: sl.prenotazione.nome, ora: sl.prenotazione.ora, creata: sl.prenotazione.creata, slot: sl.id, arrivata: false };
+                t.prenotazione = { nome: sl.prenotazione.nome, ora: sl.prenotazione.ora, persone: sl.prenotazione.persone || null, creata: sl.prenotazione.creata, slot: sl.id, arrivata: false };
                 daSalvare.push(t.id);
             }
             if (daSalvare.length) salvaTavoliInsieme(daSalvare);
@@ -1735,6 +1758,7 @@
             document.getElementById("pren-titolo").textContent = `Prenotazione • ${nomeTavolo(id)}`;
             document.getElementById("pren-nome").value = tav.prenotazione ? tav.prenotazione.nome : "";
             document.getElementById("pren-ora").value = tav.prenotazione ? tav.prenotazione.ora : "";
+            document.getElementById("pren-persone").value = (tav.prenotazione && tav.prenotazione.persone) || "";
             document.getElementById("pren-elimina").classList.toggle("hidden", !tav.prenotazione);
 
             const box = document.getElementById("pren-anticipo");
@@ -1761,11 +1785,14 @@
             if (!nome) { alert("Scrivi il nome della prenotazione."); return; }
             const ora = normalizzaOraTesto(document.getElementById("pren-ora").value);
             if (ora === null) { alert("Ora non valida (es. 13:30)."); return; }
+            const testoPersone = document.getElementById("pren-persone").value.trim();
+            const persone = testoPersone ? Number(testoPersone) : null;
+            if (persone !== null && !(Number.isInteger(persone) && persone >= 1 && persone <= 99)) { alert("Numero persone non valido (da 1 a 99)."); return; }
             const id = prenotazioneTavoloId;
             const tav = getTavolo(id);
             const vecchia = tav.prenotazione;
             tav.prenotazione = {
-                nome, ora,
+                nome, ora, persone,
                 creata: vecchia ? vecchia.creata : Date.now(),
                 slot: vecchia ? (vecchia.slot || null) : null,
                 arrivata: vecchia ? Boolean(vecchia.arrivata) : false
@@ -1834,7 +1861,7 @@
             const slotId = sl.id;
             const nuovo = JSON.parse(JSON.stringify(sl));
             nuovo.tavoloRif = null;
-            nuovo.prenotazione = { nome: tav.prenotazione.nome, ora: tav.prenotazione.ora, creata: tav.prenotazione.creata, slot: null, arrivata: true };
+            nuovo.prenotazione = { nome: tav.prenotazione.nome, ora: tav.prenotazione.ora, persone: tav.prenotazione.persone || null, creata: tav.prenotazione.creata, slot: null, arrivata: true };
             nuovo.oraApertura = oraCorrenteStr();
             appData.tavoli[keyTavolo(id)] = normalizzaOggettoTavolo(nuovo, id);
             appData.tavoli[keyTavolo(slotId)] = creaTavoloLibero(slotId);
