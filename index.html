@@ -124,110 +124,118 @@
         <span id="testo-notifica-cucina">ORDINE PRONTO!</span>
     </div>
 
-    <!-- HEADER BAR -->
-    <header class="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 shrink-0 relative z-20">
-        <div class="flex items-center gap-2.5 min-w-0 max-w-full">
-            <div id="header-logo-wrapper" class="w-9 h-9 bg-amber-500 text-slate-950 font-black rounded-xl flex items-center justify-center text-base shadow-lg shrink-0 overflow-hidden">
-                CM
-            </div>
-            <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                    <h1 id="header-nome-locale" class="font-bold text-sm sm:text-base leading-none text-slate-100 truncate">Caffè Museo</h1>
-                    <button type="button" onclick="mostraDiagnosticaCloud()" id="stato-cloud-badge" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0 cursor-pointer" title="Stato connessione Cloud"></button>
+    <!-- HEADER BAR COMPATTA UNIFICATA -->
+    <header class="bg-slate-900 border-b border-slate-800 px-3 py-2.5 flex flex-col gap-2 shrink-0 relative z-20">
+        <!-- Riga 1: Logo + Nome + Counter Tavoli (- 8 +) + Lingua -->
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div id="header-logo-wrapper" class="w-9 h-9 bg-amber-500 text-slate-950 font-black rounded-full flex items-center justify-center text-sm shadow-lg shrink-0 overflow-hidden">
+                    CM
                 </div>
-                <span id="header-sync-text" class="block text-[10px] text-slate-400 font-medium tracking-wider uppercase whitespace-nowrap mt-0.5">Connessione...</span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 id="header-nome-locale" class="font-bold text-sm sm:text-base leading-none text-slate-100 truncate">Caffè Museo</h1>
+                        <button type="button" onclick="mostraDiagnosticaCloud()" id="stato-cloud-badge" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0 cursor-pointer" title="Stato connessione Cloud"></button>
+                    </div>
+                    <span id="header-sync-text" class="block text-[10px] text-slate-400 font-medium tracking-wider uppercase whitespace-nowrap mt-0.5">Connessione...</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Contatore Tavoli (- 8 +) -->
+                <div class="flex items-center gap-1 bg-slate-950 border border-slate-700/80 rounded-xl p-0.5">
+                    <button type="button" onclick="modificaNumeroTavoli(-1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded-lg flex items-center justify-center font-bold text-slate-300 text-xs active:scale-95 transition">-</button>
+                    <input type="number" id="input-num-tavoli" min="1" max="100" value="8" onchange="impostaNumeroTavoli(this.value)" class="w-9 bg-transparent text-center font-bold text-amber-400 text-xs py-0.5 focus:outline-none">
+                    <button type="button" onclick="modificaNumeroTavoli(1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded-lg flex items-center justify-center font-bold text-slate-300 text-xs active:scale-95 transition">+</button>
+                </div>
+
+                <!-- Lingua -->
+                <select id="sel-lingua" onchange="cambiaLingua(this.value)" aria-label="Lingua" class="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-2 py-1.5 text-xs font-semibold cursor-pointer"><option value="it">🇮🇹 IT</option><option value="en">🇬🇧 EN</option><option value="fr">🇫🇷 FR</option></select>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
-            <!-- Selettore Operatore -->
-            <div class="relative">
-                <select id="select-operatore" onchange="cambiaOperatore(this.value)" class="bg-slate-800 border border-slate-700 text-xs text-amber-400 font-semibold py-2 px-2.5 pr-6 rounded-xl focus:outline-none focus:border-amber-500 appearance-none cursor-pointer"></select>
+        <!-- Riga 2: Operatore + Ruolo + Schermo Auto + Campanella Avvisi -->
+        <div class="flex items-center gap-1.5 w-full">
+            <div class="relative flex-1 min-w-0">
+                <select id="select-operatore" onchange="cambiaOperatore(this.value)" class="w-full bg-slate-800 border border-slate-700 text-xs text-amber-400 font-semibold py-2 px-2.5 pr-6 rounded-xl focus:outline-none focus:border-amber-500 appearance-none cursor-pointer truncate"></select>
                 <i class="fa-solid fa-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
             </div>
 
-            <!-- Lingua -->
-            <select id="sel-lingua" onchange="cambiaLingua(this.value)" aria-label="Lingua" class="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold"><option value="it">🇮🇹 IT</option><option value="en">🇬🇧 EN</option><option value="fr">🇫🇷 FR</option></select>
+            <div class="relative flex-1 min-w-0">
+                <select id="select-ruolo" onchange="impostaRuolo(this.value)" title="Ruolo di questo dispositivo (suoni e avvisi)" class="w-full bg-slate-800 border border-slate-700 text-slate-200 py-2 px-2.5 pr-6 rounded-xl text-xs font-semibold focus:outline-none appearance-none cursor-pointer truncate">
+                    <option value="tutti">Tutti gli avvisi</option>
+                    <option value="cameriere">Cameriere</option>
+                    <option value="cucina">Cucina</option>
+                    <option value="bar">Bar</option>
+                </select>
+                <i class="fa-solid fa-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+            </div>
 
-            <!-- Tasto Prenotazioni -->
-            <button type="button" onclick="apriRiepilogoPrenotazioni()" class="bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Riepilogo prenotazioni"><i class="fa-solid fa-calendar-check"></i><span class="hidden sm:inline">Prenotazioni</span></button>
-
-            <!-- Tasto Bar -->
-            <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Display Bar">
-                <i class="fa-solid fa-mug-hot text-sky-400"></i>
-                <span class="hidden md:inline">Bar</span>
-                <span id="badge-ordini-bar" class="hidden bg-sky-500 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+            <button type="button" id="btn-wake-lock" onclick="toggleWakeLock()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="Impedisce allo schermo di spegnersi">
+                <i class="fa-solid fa-sun text-slate-400"></i>
+                <span id="txt-wake-lock" class="whitespace-nowrap">Schermo Auto</span>
             </button>
 
-            <!-- Tasto Cucina -->
-            <button type="button" id="btn-header-cucina" onclick="apriVistaCucina()" class="relative bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Display Cucina">
-                <i class="fa-solid fa-utensils text-amber-400"></i>
-                <span class="hidden md:inline">Cucina</span>
-                <span id="badge-ordini-cucina" class="hidden bg-rose-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+            <button type="button" id="btn-notifiche" onclick="attivaNotifichePush()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 p-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition shrink-0" title="Abilita avvisi sonori e notifiche">
+                <i class="fa-solid fa-bell text-amber-400"></i>
+                <span id="txt-notifiche" class="hidden">Avvisi</span>
             </button>
+        </div>
 
-            <!-- Tasto Storico Tavoli Chiusi -->
-            <button type="button" onclick="apriStoricoModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 p-2.5 rounded-xl text-xs transition active:scale-95" title="Storico Tavoli Chiusi">
-                <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i>
-            </button>
+        <!-- Riga 3: Legenda Libero/Occupato + Badge 8 + Sync + Azioni (Admin, Prenotazioni, Bar, Cucina, Storico, Lock) -->
+        <div class="flex items-center justify-between gap-1.5 pt-0.5">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="flex flex-col text-[11px] font-bold leading-tight shrink-0">
+                    <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Libero</span>
+                    <span class="flex items-center gap-1.5 text-rose-400 mt-0.5"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Occupato</span>
+                </div>
 
-            <!-- Tasto Admin -->
-            <button type="button" onclick="apriAdminModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 p-2.5 rounded-xl text-xs transition active:scale-95" title="Pannello Amministratore">
-                <i class="fa-solid fa-gear"></i>
-            </button>
+                <div class="flex flex-col items-center gap-1 shrink-0">
+                    <span id="totale-tavoli-badge" class="bg-slate-800 text-slate-300 text-[10px] px-2 py-0.5 rounded-md font-bold border border-slate-700 leading-none">8</span>
+                    <button type="button" onclick="forzaSincronizzazioneCloud()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center justify-center transition active:scale-95" title="Forza aggiornamento dal Cloud">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                </div>
+            </div>
 
-            <!-- Tasto Blocca -->
-            <button type="button" onclick="bloccaSchermo()" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 p-2.5 rounded-xl text-xs transition active:scale-95" title="Blocca Schermo">
-                <i class="fa-solid fa-lock"></i>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Admin -->
+                <button type="button" onclick="apriAdminModal()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Pannello Amministratore">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+
+                <!-- Prenotazioni -->
+                <button type="button" onclick="apriRiepilogoPrenotazioni()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Riepilogo prenotazioni">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </button>
+
+                <!-- Bar -->
+                <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Bar">
+                    <i class="fa-solid fa-mug-hot text-sky-400"></i>
+                    <span id="badge-ordini-bar" class="hidden absolute -top-1 -right-1 bg-sky-500 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+
+                <!-- Cucina -->
+                <button type="button" id="btn-header-cucina" onclick="apriVistaCucina()" class="relative w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Cucina">
+                    <i class="fa-solid fa-utensils text-amber-400"></i>
+                    <span id="badge-ordini-cucina" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+
+                <!-- Storico -->
+                <button type="button" onclick="apriStoricoModal()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Storico Tavoli Chiusi">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i>
+                </button>
+
+                <!-- Blocca -->
+                <button type="button" onclick="bloccaSchermo()" class="w-9 h-9 bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 rounded-xl text-xs flex items-center justify-center transition active:scale-95" title="Blocca Schermo">
+                    <i class="fa-solid fa-lock"></i>
+                </button>
+            </div>
         </div>
     </header>
 
     <!-- AREA PRINCIPALE: MAPPA TAVOLI -->
     <main class="flex-1 overflow-y-auto p-3 sm:p-4 pb-28 bg-slate-950">
-        <div class="max-w-7xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 p-3 rounded-2xl">
-            <div class="flex items-center gap-3 flex-wrap">
-                <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-border-all text-amber-500 text-sm"></i>
-                    <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Mappa Tavoli</span>
-                    <span id="totale-tavoli-badge" class="bg-slate-800 text-slate-300 text-xs px-2 py-0.5 rounded-md font-bold border border-slate-700">8</span>
-                </div>
-                <div class="flex items-center gap-3 text-[11px] font-bold">
-                    <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Libero</span>
-                    <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Occupato</span>
-                </div>
-            </div>
-
-            <div class="flex items-center flex-wrap gap-2 w-full sm:w-auto">
-                <button type="button" onclick="forzaSincronizzazioneCloud()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition active:scale-95" title="Forza aggiornamento dal Cloud">
-                    <i class="fa-solid fa-rotate"></i>
-                    <span class="hidden sm:inline">Sincronizza</span>
-                </button>
-
-                <select id="select-ruolo" onchange="impostaRuolo(this.value)" title="Ruolo di questo dispositivo (suoni e avvisi)" class="bg-slate-800 border border-slate-700 text-slate-300 px-2 py-1.5 rounded-lg text-[11px] font-semibold focus:outline-none">
-                        <option value="tutti">Tutti gli avvisi</option>
-                        <option value="cameriere">Cameriere</option>
-                        <option value="cucina">Cucina</option>
-                        <option value="bar">Bar</option>
-                    </select>
-                    <button type="button" id="btn-wake-lock" onclick="toggleWakeLock()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition" title="Impedisce allo schermo di spegnersi">
-                    <i class="fa-solid fa-sun text-slate-400"></i>
-                    <span id="txt-wake-lock" class="whitespace-nowrap">Schermo Auto</span>
-                </button>
-
-                <button type="button" id="btn-notifiche" onclick="attivaNotifichePush()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition" title="Abilita avvisi sonori e notifiche">
-                    <i class="fa-solid fa-bell text-amber-400"></i>
-                    <span id="txt-notifiche" class="hidden sm:inline">Avvisi</span>
-                </button>
-
-                <div class="flex items-center gap-1 ml-auto shrink-0">
-                    <button type="button" onclick="modificaNumeroTavoli(-1)" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg flex items-center justify-center font-bold text-slate-300 text-sm active:scale-95 transition">-</button>
-                    <input type="number" id="input-num-tavoli" min="1" max="100" value="8" onchange="impostaNumeroTavoli(this.value)" class="w-12 bg-slate-950 border border-slate-700 text-center font-bold text-amber-400 text-sm py-1 rounded-lg focus:outline-none focus:border-amber-500">
-                    <button type="button" onclick="modificaNumeroTavoli(1)" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg flex items-center justify-center font-bold text-slate-300 text-sm active:scale-95 transition">+</button>
-                </div>
-            </div>
-        </div>
-
         <div id="griglia-tavoli" class="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4"></div>
 
         <div class="max-w-7xl mx-auto mt-5 mb-3 flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-2xl">
