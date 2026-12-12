@@ -182,52 +182,49 @@
             </button>
         </div>
 
-        <!-- Riga 3: Legenda Libero/Occupato + Badge 8 + Sync + Azioni (Admin, Prenotazioni, Bar, Cucina, Storico, Lock) -->
-        <div class="flex items-center justify-between gap-1.5 pt-0.5">
-            <div class="flex items-center gap-2 min-w-0">
+        <!-- Riga 3: Legenda Libero/Occupato + Sync vicino a Libero + Azioni ben distanziate -->
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <div class="flex flex-col text-[11px] font-bold leading-tight shrink-0">
                     <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Libero</span>
                     <span class="flex items-center gap-1.5 text-rose-400 mt-0.5"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Occupato</span>
                 </div>
 
-                <div class="flex flex-col items-center gap-1 shrink-0">
-                    <span id="totale-tavoli-badge" class="bg-slate-800 text-slate-300 text-[10px] px-2 py-0.5 rounded-md font-bold border border-slate-700 leading-none">8</span>
-                    <button type="button" onclick="forzaSincronizzazioneCloud()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center justify-center transition active:scale-95" title="Forza aggiornamento dal Cloud">
-                        <i class="fa-solid fa-rotate"></i>
-                    </button>
-                </div>
+                <button type="button" onclick="forzaSincronizzazioneCloud()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 rounded-xl text-xs font-semibold flex items-center justify-center transition active:scale-95 shrink-0" title="Forza aggiornamento dal Cloud">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
                 <!-- Admin -->
-                <button type="button" onclick="apriAdminModal()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Pannello Amministratore">
+                <button type="button" onclick="apriAdminModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Pannello Amministratore">
                     <i class="fa-solid fa-gear"></i>
                 </button>
 
                 <!-- Prenotazioni -->
-                <button type="button" onclick="apriRiepilogoPrenotazioni()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Riepilogo prenotazioni">
+                <button type="button" onclick="apriRiepilogoPrenotazioni()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Riepilogo prenotazioni">
                     <i class="fa-solid fa-calendar-check"></i>
                 </button>
 
                 <!-- Bar -->
-                <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Bar">
+                <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Bar">
                     <i class="fa-solid fa-mug-hot text-sky-400"></i>
                     <span id="badge-ordini-bar" class="hidden absolute -top-1 -right-1 bg-sky-500 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full">0</span>
                 </button>
 
                 <!-- Cucina -->
-                <button type="button" id="btn-header-cucina" onclick="apriVistaCucina()" class="relative w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Cucina">
+                <button type="button" id="btn-header-cucina" onclick="apriVistaCucina()" class="relative w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Display Cucina">
                     <i class="fa-solid fa-utensils text-amber-400"></i>
                     <span id="badge-ordini-cucina" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">0</span>
                 </button>
 
                 <!-- Storico -->
-                <button type="button" onclick="apriStoricoModal()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Storico Tavoli Chiusi">
+                <button type="button" onclick="apriStoricoModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-full text-xs flex items-center justify-center transition active:scale-95" title="Storico Tavoli Chiusi">
                     <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i>
                 </button>
 
                 <!-- Blocca -->
-                <button type="button" onclick="bloccaSchermo()" class="w-9 h-9 bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 rounded-xl text-xs flex items-center justify-center transition active:scale-95" title="Blocca Schermo">
+                <button type="button" onclick="bloccaSchermo()" class="w-8 h-8 bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 rounded-xl text-xs flex items-center justify-center transition active:scale-95" title="Blocca Schermo">
                     <i class="fa-solid fa-lock"></i>
                 </button>
             </div>
@@ -1616,7 +1613,6 @@
             if (!container) return;
             ripristinaPrenotazioniDaSlot();
             const numTavoli = Math.max(1, parseInt(appData.totalTavoli, 10) || 8);
-            document.getElementById("totale-tavoli-badge").textContent = numTavoli;
             document.getElementById("input-num-tavoli").value = numTavoli;
             container.innerHTML = "";
 
