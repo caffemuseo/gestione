@@ -13,6 +13,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <style>
+        html, body {
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+
         button, [role="button"] {
             touch-action: manipulation;
         }
@@ -134,16 +139,20 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
             <!-- Selettore Operatore -->
             <div class="relative">
                 <select id="select-operatore" onchange="cambiaOperatore(this.value)" class="bg-slate-800 border border-slate-700 text-xs text-amber-400 font-semibold py-2 px-2.5 pr-6 rounded-xl focus:outline-none focus:border-amber-500 appearance-none cursor-pointer"></select>
                 <i class="fa-solid fa-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
             </div>
 
-            <!-- Tasto Bar -->
+            <!-- Lingua -->
             <select id="sel-lingua" onchange="cambiaLingua(this.value)" aria-label="Lingua" class="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold"><option value="it">🇮🇹 IT</option><option value="en">🇬🇧 EN</option><option value="fr">🇫🇷 FR</option></select>
-            <button type="button" onclick="apriRiepilogoPrenotazioni()" class="bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold" title="Riepilogo prenotazioni"><i class="fa-solid fa-calendar-check"></i> Prenotazioni</button>
+
+            <!-- Tasto Prenotazioni -->
+            <button type="button" onclick="apriRiepilogoPrenotazioni()" class="bg-slate-800 hover:bg-slate-700 text-red-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Riepilogo prenotazioni"><i class="fa-solid fa-calendar-check"></i><span class="hidden sm:inline">Prenotazioni</span></button>
+
+            <!-- Tasto Bar -->
             <button type="button" id="btn-header-bar" onclick="apriVistaBar()" class="relative bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95" title="Display Bar">
                 <i class="fa-solid fa-mug-hot text-sky-400"></i>
                 <span class="hidden md:inline">Bar</span>
