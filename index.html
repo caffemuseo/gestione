@@ -2224,7 +2224,8 @@
         }
 
         function aggiungiAlTavolo(prodotto) {
-            if (!tavoloSelezionatoId || prodotto.esaurito || (trovaCategoriaProdotto(prodotto) || {}).disattivata) return;
+            const catCorrente = appData.menu[categoriaSelezionataIndex] || trovaCategoriaProdotto(prodotto) || {};
+            if (!tavoloSelezionatoId || prodotto.esaurito || catCorrente.disattivata) return;
             const tav = getTavolo(tavoloSelezionatoId);
 
             if (tav.ordini.length === 0) {
@@ -2240,8 +2241,8 @@
                 nome: prodotto.nome,
                 prezzo: Number(prodotto.prezzo) || 0,
                 nota: "",
-                inCucina: Boolean((trovaCategoriaProdotto(prodotto) || {}).inCucina),
-                inBar: Boolean((trovaCategoriaProdotto(prodotto) || {}).inBar),
+                inCucina: Boolean(catCorrente.inCucina),
+                inBar: Boolean(catCorrente.inBar),
                 bozza: true,
                 inviatoCucina: false,
                 inviatoBar: false
@@ -2487,10 +2488,8 @@
         // SMISTAMENTO AUTOMATICO ORDINE (CUCINA + BAR) CON AVVISO REINVIO
         // =========================================================================
         function trovaCategoriaProdotto(item) {
-            return appData.menu.find(cat =>
-                Array.isArray(cat.prodotti) &&
-                cat.prodotti.some(p => p.id === item.id || p.nome === item.nome)
-            );
+            const match = (cat) => Array.isArray(cat.prodotti) && cat.prodotti.some(p => p.id === item.id || p.nome === item.nome);
+            return appData.menu.find(cat => !cat.disattivata && match(cat)) || appData.menu.find(match);
         }
 
         function isProdottoCucina(item) {
