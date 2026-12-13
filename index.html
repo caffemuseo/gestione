@@ -251,9 +251,15 @@
             <div class="px-4 py-2.5 bg-slate-800 border-b border-slate-700 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2 sm:gap-3">
                     <span id="modal-tavolo-titolo" class="text-base sm:text-lg font-bold text-amber-400">Tavolo 1</span>
+                    <button type="button" id="btn-nome-cliente-asporto" onclick="modificaNomeClienteAsporto()" class="hidden text-[11px] sm:text-xs bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Imposta o modifica nome cliente">
+                        <i class="fa-solid fa-user"></i> <span id="txt-nome-cliente-asporto">Cliente</span>
+                    </button>
                     <span id="modal-tavolo-operatore" class="text-[11px] sm:text-xs bg-slate-900 text-slate-400 border border-slate-700 px-2 py-0.5 rounded-lg">Op: --</span>
                     <button type="button" onclick="apriDettaglioTavoloCorrente()" class="text-[11px] sm:text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-0.5 rounded-lg flex items-center gap-1 transition">
                         <i class="fa-solid fa-circle-info text-amber-400"></i> Dettaglio
+                    </button>
+                    <button type="button" id="btn-sposta-tavolo" onclick="apriModalSpostaTavolo()" class="hidden text-[11px] sm:text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Sposta ordine su un altro tavolo">
+                        <i class="fa-solid fa-right-left"></i> Sposta
                     </button>
                 </div>
                 <button type="button" onclick="chiudiModalTavolo()" class="w-8 h-8 bg-slate-700/50 hover:bg-slate-700 text-slate-300 rounded-full flex items-center justify-center transition">
@@ -278,6 +284,15 @@
                 <!-- Colonna Menu Prodotti -->
                 <div id="colonna-menu-tavolo" class="flex-1 flex flex-col overflow-hidden min-h-0">
                     <div id="container-categorie" class="flex overflow-x-auto gap-2 p-2.5 bg-slate-950/60 border-b border-slate-800 shrink-0"></div>
+                    <div class="px-2.5 py-2 bg-slate-950/40 border-b border-slate-800 shrink-0">
+                        <div class="relative flex items-center">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs pointer-events-none"></i>
+                            <input type="text" id="input-ricerca-prodotto" oninput="renderizzaProdottiTab()" placeholder="Cerca prodotto..." autocomplete="off" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-8 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <button type="button" id="btn-pulisci-ricerca" onclick="pulisciRicercaProdotto()" class="hidden absolute right-2 w-6 h-6 text-slate-400 hover:text-slate-200 flex items-center justify-center">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
                     <div id="container-prodotti" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 content-start"></div>
 
                     <!-- Barra rapida inferiore su mobile (ben sollevata dal bordo inferiore) -->
@@ -674,14 +689,50 @@
     </div>
 
     <div id="modal-pagamento" class="hidden fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-xs bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl text-center">
-            <h3 class="text-base font-bold text-amber-400">Incasso</h3>
-            <div id="pag-totale" class="text-3xl font-black text-slate-100 my-3">€ 0.00</div>
-            <div class="grid grid-cols-2 gap-2 mb-2">
-                <button type="button" onclick="scegliPagamento('Contanti')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 rounded-xl text-sm active:scale-95 transition"><i class="fa-solid fa-coins"></i> Contanti</button>
-                <button type="button" onclick="scegliPagamento('Carta')" class="bg-sky-600 hover:bg-sky-500 text-white font-black py-4 rounded-xl text-sm active:scale-95 transition"><i class="fa-solid fa-credit-card"></i> Carta</button>
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col max-h-[90dvh]">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-amber-400">Incasso / Conto</h3>
+                <div class="flex bg-slate-950 border border-slate-700 rounded-xl p-0.5 text-xs font-bold">
+                    <button type="button" id="btn-modo-pag-tutto" onclick="impostaModoPagamento('tutto')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 transition">Tutto</button>
+                    <button type="button" id="btn-modo-pag-separato" onclick="impostaModoPagamento('separato')" class="px-3 py-1.5 rounded-lg text-slate-300 transition">Conto Separato</button>
+                </div>
             </div>
+
+            <div id="box-pagamento-separato" class="hidden flex-1 overflow-y-auto bg-slate-950 border border-slate-800 rounded-2xl p-2.5 mb-3 space-y-2">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                    <span>Seleziona i prodotti da pagare ora:</span>
+                    <button type="button" onclick="selezionaTuttoContoSeparato()" class="text-amber-400 font-bold underline">Seleziona tutti</button>
+                </div>
+                <div id="lista-prodotti-conto-separato" class="space-y-1.5"></div>
+            </div>
+
+            <div class="text-center mb-3 bg-slate-950/70 border border-slate-800 rounded-2xl py-2.5 px-3">
+                <div id="pag-sottotitolo" class="text-[11px] uppercase font-bold text-slate-400">Totale da incassare</div>
+                <div id="pag-totale" class="text-3xl font-black text-slate-100 mt-0.5">€ 0.00</div>
+                <div id="pag-rimanente-info" class="hidden text-xs text-amber-300 font-semibold mt-1">Resteranno € 0.00 sul tavolo</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button type="button" onclick="scegliPagamento('Contanti')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-xl text-sm active:scale-95 transition"><i class="fa-solid fa-coins"></i> Contanti</button>
+                <button type="button" onclick="scegliPagamento('Carta')" class="bg-sky-600 hover:bg-sky-500 text-white font-black py-3.5 rounded-xl text-sm active:scale-95 transition"><i class="fa-solid fa-credit-card"></i> Carta</button>
+            </div>
+            <button type="button" id="btn-stampa-parziale" onclick="stampaPreContoSeparato()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold py-2.5 rounded-xl text-xs mb-2 transition"><i class="fa-solid fa-receipt mr-1"></i> Stampa Pre-Conto Selezionati</button>
             <button type="button" onclick="scegliPagamento(null)" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Annulla</button>
+        </div>
+    </div>
+
+    <div id="modal-sposta-tavolo" class="hidden fixed inset-0 z-[75] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col max-h-[85dvh]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+                <div>
+                    <h3 class="text-base font-bold text-amber-400">Sposta Ordine</h3>
+                    <p id="sposta-tavolo-sottotitolo" class="text-xs text-slate-400">Scegli il tavolo di destinazione</p>
+                </div>
+                <button type="button" onclick="chiudiModalSpostaTavolo()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="lista-destinazioni-tavolo" class="flex-1 overflow-y-auto grid grid-cols-2 gap-2"></div>
         </div>
     </div>
 
@@ -815,18 +866,47 @@
         }
 
         function nomeTavolo(id) {
-            if (Number(id) > 2000) {
+            const n = Number(id);
+            if (n > 2000) {
                 const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
-                return t && t.tavoloRif ? `Tavolo ${t.tavoloRif} (prenotato)` : `Prenotazione ${Number(id) - 2000}`;
+                return t && t.tavoloRif ? `Tavolo ${t.tavoloRif} (prenotato)` : `Prenotazione ${n - 2000}`;
             }
-            return Number(id) > 1000 ? `Asporto ${Number(id) - 1000}` : `Tavolo ${id}`;
+            if (n > 1000) {
+                const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
+                const cl = t && t.nomeCliente ? ` (${t.nomeCliente})` : "";
+                return `Asporto ${n - 1000}${cl}`;
+            }
+            return `Tavolo ${id}`;
         }
 
         function nuovoAsporto() {
             for (let i = 1; i <= NUM_ASPORTO; i++) {
-                if (getTavolo(1000 + i).ordini.length === 0) { apriModalTavolo(1000 + i); return; }
+                const idAsp = 1000 + i;
+                if (getTavolo(idAsp).ordini.length === 0) {
+                    const nome = prompt(`Nome cliente per Asporto ${i} (facoltativo):`);
+                    if (nome === null) return;
+                    const tav = getTavolo(idAsp);
+                    tav.nomeCliente = nome.trim().slice(0, 40);
+                    apriModalTavolo(idAsp);
+                    return;
+                }
             }
             alert("Tutti gli slot asporto sono occupati: chiudi un asporto già pagato.");
+        }
+
+        function modificaNomeClienteAsporto() {
+            if (!tavoloSelezionatoId) return;
+            const n = Number(tavoloSelezionatoId);
+            if (n <= 1000 || n > 2000) return;
+            const tav = getTavolo(n);
+            const nuovo = prompt(`Nome cliente per Asporto ${n - 1000}:`, tav.nomeCliente || "");
+            if (nuovo === null) return;
+            tav.nomeCliente = nuovo.trim().slice(0, 40);
+            aggiornaTitoloModalTavolo();
+            if (tav.ordini.length > 0) salvaTavoloSuCloud(n);
+            renderizzaTavoli();
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
         }
 
         function keyTavolo(id) {
@@ -893,6 +973,7 @@
             return {
                 prenotazione: normalizzaPrenotazione(prenotazione),
                 tavoloRif: Number(tavoloRif) || null,
+                nomeCliente: "",
                 id: Number(id),
                 stato: "libero",
                 ordini: [],
@@ -917,6 +998,7 @@
                 id: Number(id),
                 prenotazione: normalizzaPrenotazione(raw.prenotazione),
                 tavoloRif: Number(raw.tavoloRif) || null,
+                nomeCliente: isOccupato ? String(raw.nomeCliente || "").trim().slice(0, 40) : "",
                 stato: isOccupato ? "occupato" : "libero",
                 ordini: ordiniArr,
                 statoCucina: isOccupato && ["in_attesa", "pronto"].includes(raw.statoCucina) ? raw.statoCucina : null,
@@ -2019,7 +2101,9 @@
                 salvaTavoloSuCloud(idTavolo);
             }
 
-            document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione ? `${nomeTavolo(idTavolo)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}` : `${nomeTavolo(idTavolo)}`;
+            const inpRicerca = document.getElementById("input-ricerca-prodotto");
+            if (inpRicerca) inpRicerca.value = "";
+            aggiornaTitoloModalTavolo();
             document.getElementById("modal-tavolo-operatore").textContent = `Op: ${appData.operatoreCorrente}`;
 
             if (categoriaSelezionataIndex >= appData.menu.length) {
@@ -2030,6 +2114,8 @@
             renderizzaProdottiTab();
             renderizzaListaOrdiniTavolo();
 
+            const btnSposta = document.getElementById("btn-sposta-tavolo");
+            if (btnSposta) btnSposta.classList.toggle("hidden", Number(idTavolo) > 1000);
             document.getElementById("btn-chiudi-conto").classList.toggle("hidden", Number(idTavolo) > 2000);
             document.getElementById("modal-tavolo").classList.remove("hidden");
         }
@@ -2078,15 +2164,62 @@
             });
         }
 
+        function aggiornaTitoloModalTavolo() {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            const n = Number(tavoloSelezionatoId);
+            const isAsp = n > 1000 && n <= 2000;
+            const btnCl = document.getElementById("btn-nome-cliente-asporto");
+            const txtCl = document.getElementById("txt-nome-cliente-asporto");
+            if (btnCl && txtCl) {
+                btnCl.classList.toggle("hidden", !isAsp);
+                txtCl.textContent = tav.nomeCliente ? tav.nomeCliente : "+ Cliente";
+            }
+            document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione
+                ? `${nomeTavolo(tavoloSelezionatoId)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}`
+                : `${nomeTavolo(tavoloSelezionatoId)}`;
+        }
+
+        function pulisciRicercaProdotto() {
+            const inp = document.getElementById("input-ricerca-prodotto");
+            if (inp) {
+                inp.value = "";
+                inp.focus();
+            }
+            renderizzaProdottiTab();
+        }
+
         function renderizzaProdottiTab() {
             correggiCategoriaSelezionata();
             const container = document.getElementById("container-prodotti");
             container.innerHTML = "";
 
-            const cat = appData.menu[categoriaSelezionataIndex];
-            if (!cat || cat.disattivata || !Array.isArray(cat.prodotti)) return;
+            const inpRicerca = document.getElementById("input-ricerca-prodotto");
+            const btnPulisci = document.getElementById("btn-pulisci-ricerca");
+            const query = inpRicerca ? inpRicerca.value.trim().toLowerCase() : "";
+            if (btnPulisci) btnPulisci.classList.toggle("hidden", query.length === 0);
 
-            cat.prodotti.forEach((p) => {
+            let listaItems = [];
+            if (query.length > 0) {
+                appData.menu.forEach((cat) => {
+                    if (cat.disattivata || !Array.isArray(cat.prodotti)) return;
+                    cat.prodotti.forEach((p) => {
+                        if ((p.nome || "").toLowerCase().includes(query) || (cat.nome || "").toLowerCase().includes(query)) {
+                            listaItems.push({ prodotto: p, cat: cat, mostraCat: true });
+                        }
+                    });
+                });
+                if (listaItems.length === 0) {
+                    container.innerHTML = `<div class="col-span-full py-10 text-center text-slate-500 text-xs">Nessun prodotto trovato per "${esc(query)}"</div>`;
+                    return;
+                }
+            } else {
+                const cat = appData.menu[categoriaSelezionataIndex];
+                if (!cat || cat.disattivata || !Array.isArray(cat.prodotti)) return;
+                listaItems = cat.prodotti.map(p => ({ prodotto: p, cat: cat, mostraCat: false }));
+            }
+
+            listaItems.forEach(({ prodotto: p, cat, mostraCat }) => {
                 const isEsaurito = Boolean(p.esaurito) || Boolean(cat.disattivata);
                 const card = document.createElement("button");
                 card.type = "button";
@@ -2095,7 +2228,8 @@
                     card.disabled = true;
                     card.className = "bg-slate-900/40 border border-slate-800/80 p-3.5 rounded-2xl flex flex-col justify-between text-left opacity-50 cursor-not-allowed select-none";
                     card.innerHTML = `
-                        <div class="flex items-start justify-between gap-1">
+                        <div class="flex flex-col items-start gap-0.5">
+                            ${mostraCat ? `<span class="text-[10px] font-bold uppercase text-slate-500">${esc(cat.nome)}</span>` : ""}
                             <span class="font-bold text-xs sm:text-sm text-slate-500 line-through line-clamp-2">${esc(p.nome)}</span>
                         </div>
                         <div class="flex items-center justify-between mt-2">
@@ -2107,10 +2241,13 @@
                     const tavCorr = tavoloSelezionatoId ? getTavolo(tavoloSelezionatoId) : null;
                     const qta = tavCorr ? tavCorr.ordini.filter(o => o.id === p.id).length : 0;
                     card.className = `border p-3.5 rounded-2xl flex flex-col justify-between text-left transition active:scale-95 shadow ${qta > 0 ? "bg-rose-500/15 border-rose-500" : "bg-slate-900 border-slate-800 hover:border-amber-500/50"}`;
-                    card.onclick = () => aggiungiAlTavolo(p);
+                    card.onclick = () => aggiungiAlTavolo(p, cat);
                     card.innerHTML = `
                         <div class="flex items-start justify-between gap-1">
-                            <span class="font-bold text-xs sm:text-sm ${qta > 0 ? "text-rose-100" : "text-slate-200"} line-clamp-2">${esc(p.nome)}</span>
+                            <div class="min-w-0">
+                                ${mostraCat ? `<div class="text-[10px] font-bold uppercase text-amber-400/80 truncate mb-0.5">${esc(cat.nome)}</div>` : ""}
+                                <span class="font-bold text-xs sm:text-sm ${qta > 0 ? "text-rose-100" : "text-slate-200"} line-clamp-2">${esc(p.nome)}</span>
+                            </div>
                             ${qta > 0 ? `<div class="flex flex-col items-end gap-1.5 shrink-0"><span class="bg-rose-500 text-white text-[11px] font-black px-1.5 py-0.5 rounded-full">×${qta}</span><span role="button" class="btn-meno w-9 h-9 rounded-full bg-slate-950 border border-rose-500 text-rose-200 font-black text-xl flex items-center justify-center leading-none active:scale-90">−</span></div>` : ""}
                         </div>
                         <span class="font-black ${qta > 0 ? "text-rose-300" : "text-amber-400"} text-sm mt-2">€ ${Number(p.prezzo).toFixed(2)}</span>
@@ -2223,8 +2360,8 @@
             if (inviaSubito) inviaOrdineAutomatico();
         }
 
-        function aggiungiAlTavolo(prodotto) {
-            const catCorrente = appData.menu[categoriaSelezionataIndex] || trovaCategoriaProdotto(prodotto) || {};
+        function aggiungiAlTavolo(prodotto, catEsplicita) {
+            const catCorrente = catEsplicita || appData.menu[categoriaSelezionataIndex] || trovaCategoriaProdotto(prodotto) || {};
             if (!tavoloSelezionatoId || prodotto.esaurito || catCorrente.disattivata) return;
             const tav = getTavolo(tavoloSelezionatoId);
 
@@ -2360,6 +2497,8 @@
         }
 
         let metodoPagamentoScelto = null;
+        let modoPagamento = "tutto"; // "tutto" | "separato"
+        let gruppiPagamentoSeparato = []; // [{ chiave, nome, prezzoUnitario, nota, maxQta, selQta, indici }]
 
         function chiudiConto() {
             if (!tavoloSelezionatoId) return;
@@ -2372,13 +2511,143 @@
                 alert("Ci sono articoli non inviati: premi Invia Ordine oppure rimuovili prima di incassare.");
                 return;
             }
-            document.getElementById("pag-totale").textContent = `€ ${sommaEuro(tav.ordini).toFixed(2)}`;
+            gruppiPagamentoSeparato = raggruppaArticoli(tav.ordini).map((g, i) => ({
+                chiave: i,
+                nome: g.nome,
+                prezzoUnitario: g.prezzoUnitario,
+                nota: g.nota,
+                maxQta: g.quantita,
+                selQta: 0,
+                indici: g.indici.slice()
+            }));
+            impostaModoPagamento("tutto");
             document.getElementById("modal-pagamento").classList.remove("hidden");
         }
 
+        function impostaModoPagamento(modo) {
+            modoPagamento = modo;
+            const btnTutto = document.getElementById("btn-modo-pag-tutto");
+            const btnSep = document.getElementById("btn-modo-pag-separato");
+            const boxSep = document.getElementById("box-pagamento-separato");
+            const btnStampaParz = document.getElementById("btn-stampa-parziale");
+
+            if (modo === "separato") {
+                btnSep.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 transition";
+                btnTutto.className = "px-3 py-1.5 rounded-lg text-slate-300 transition";
+                boxSep.classList.remove("hidden");
+                btnStampaParz.classList.remove("hidden");
+                renderizzaListaContoSeparato();
+            } else {
+                btnTutto.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 transition";
+                btnSep.className = "px-3 py-1.5 rounded-lg text-slate-300 transition";
+                boxSep.classList.add("hidden");
+                btnStampaParz.classList.add("hidden");
+            }
+            aggiornaTotaliPagamento();
+        }
+
+        function renderizzaListaContoSeparato() {
+            const box = document.getElementById("lista-prodotti-conto-separato");
+            if (!box) return;
+            box.innerHTML = gruppiPagamentoSeparato.map((g, idx) => {
+                const sub = Math.round(g.prezzoUnitario * g.selQta * 100) / 100;
+                const attivo = g.selQta > 0;
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${attivo ? "bg-amber-500/15 border-amber-500/60" : "bg-slate-900 border-slate-800"}">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-slate-100 truncate">${esc(g.nome)}</div>
+                            <div class="text-[11px] text-slate-400">€ ${g.prezzoUnitario.toFixed(2)} cad. (disp. ${g.maxQta})${g.nota ? " • " + esc(g.nota) : ""}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-xs font-black ${attivo ? "text-amber-400" : "text-slate-500"} mr-1">€ ${sub.toFixed(2)}</span>
+                            <button type="button" onclick="modificaQtaContoSeparato(${idx}, -1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-base flex items-center justify-center active:scale-90">−</button>
+                            <span class="w-7 text-center font-black text-sm ${attivo ? "text-amber-300" : "text-slate-400"}">${g.selQta}</span>
+                            <button type="button" onclick="modificaQtaContoSeparato(${idx}, 1)" class="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center active:scale-90">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function modificaQtaContoSeparato(idx, delta) {
+            const g = gruppiPagamentoSeparato[idx];
+            if (!g) return;
+            g.selQta = Math.max(0, Math.min(g.maxQta, g.selQta + delta));
+            renderizzaListaContoSeparato();
+            aggiornaTotaliPagamento();
+        }
+
+        function selezionaTuttoContoSeparato() {
+            gruppiPagamentoSeparato.forEach(g => { g.selQta = g.maxQta; });
+            renderizzaListaContoSeparato();
+            aggiornaTotaliPagamento();
+        }
+
+        function righeSelezionateContoSeparato(tav) {
+            const indiciSet = new Set();
+            gruppiPagamentoSeparato.forEach(g => {
+                for (let k = 0; k < g.selQta; k++) {
+                    if (g.indici[k] !== undefined) indiciSet.add(g.indici[k]);
+                }
+            });
+            const pagate = [];
+            const rimanenti = [];
+            tav.ordini.forEach((o, i) => {
+                if (indiciSet.has(i)) pagate.push(o);
+                else rimanenti.push(o);
+            });
+            return { pagate, rimanenti };
+        }
+
+        function aggiornaTotaliPagamento() {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            const totaleTav = sommaEuro(tav.ordini);
+            const infoRim = document.getElementById("pag-rimanente-info");
+            const sottotit = document.getElementById("pag-sottotitolo");
+
+            if (modoPagamento === "separato") {
+                const { pagate, rimanenti } = righeSelezionateContoSeparato(tav);
+                const totSel = sommaEuro(pagate);
+                const totRim = sommaEuro(rimanenti);
+                document.getElementById("pag-totale").textContent = `€ ${totSel.toFixed(2)}`;
+                sottotit.textContent = `Conto separato (${pagate.length} di ${tav.ordini.length} art.)`;
+                infoRim.textContent = rimanenti.length > 0
+                    ? `Resteranno € ${totRim.toFixed(2)} (${rimanenti.length} art.) sul tavolo`
+                    : `Stai saldando tutto il tavolo`;
+                infoRim.classList.remove("hidden");
+            } else {
+                document.getElementById("pag-totale").textContent = `€ ${totaleTav.toFixed(2)}`;
+                sottotit.textContent = "Totale da incassare";
+                infoRim.classList.add("hidden");
+            }
+        }
+
+        function stampaPreContoSeparato() {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            const { pagate } = righeSelezionateContoSeparato(tav);
+            if (pagate.length === 0) {
+                alert("Seleziona almeno un prodotto da stampare.");
+                return;
+            }
+            stampaListaArticoliPreConto(tav, pagate, "CONTO SEPARATO");
+        }
+
         function scegliPagamento(metodo) {
+            if (!metodo) {
+                document.getElementById("modal-pagamento").classList.add("hidden");
+                return;
+            }
+            if (modoPagamento === "separato" && tavoloSelezionatoId) {
+                const tav = getTavolo(tavoloSelezionatoId);
+                const { pagate } = righeSelezionateContoSeparato(tav);
+                if (pagate.length === 0) {
+                    alert("Seleziona almeno un prodotto da incassare.");
+                    return;
+                }
+            }
             document.getElementById("modal-pagamento").classList.add("hidden");
-            if (!metodo) return;
             metodoPagamentoScelto = metodo;
             eseguiChiusuraConto();
             metodoPagamentoScelto = null;
@@ -2394,11 +2663,18 @@
             }
 
             if (metodoPagamentoScelto) {
+                const isSeparato = modoPagamento === "separato";
+                const { pagate, rimanenti } = isSeparato
+                    ? righeSelezionateContoSeparato(tav)
+                    : { pagate: tav.ordini.slice(), rimanenti: [] };
+
+                if (pagate.length === 0) return;
+
                 const recordStorico = {
                     id: Date.now(),
                     tavolo: idTavolo,
-                    metodo: metodoPagamentoScelto,
-                    totale: sommaEuro(tav.ordini),
+                    metodo: metodoPagamentoScelto + (rimanenti.length > 0 ? " (Parziale)" : ""),
+                    totale: sommaEuro(pagate),
                     oraApertura: tav.oraApertura || "--",
                     operatoreApertura: tav.operatoreApertura || tav.operatore || "--",
                     oraInvioCucina: tav.oraInvioCucina || "--",
@@ -2407,30 +2683,48 @@
                     oraProntoBar: tav.oraProntoBar || "--",
                     oraChiusura: dataOraCorrenteStr(),
                     operatoreChiusura: appData.operatoreCorrente,
-                    ordini: JSON.parse(JSON.stringify(tav.ordini))
+                    ordini: JSON.parse(JSON.stringify(pagate))
                 };
 
                 appData.storico.unshift(recordStorico);
-                
-
-                const tsRighe = tav.ordini.map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
-                const primoTs = tsRighe.length ? Math.min(...tsRighe) : 0;
-                const anticipoPendente = slotDiPrenotazione(idTavolo);
-                const haAnticipo = Boolean(anticipoPendente && anticipoPendente.ordini.length > 0);
-                const prenRimasta = (tav.prenotazione && (haAnticipo || !(tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs)))) ? tav.prenotazione : null;
-                appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
-
-                salvaTavoloSuCloud(idTavolo);
                 if (isFirebaseInitialized && db) {
                     db.ref("barData/storico/" + recordStorico.id).set(recordStorico);
                 }
-                controllaNuoviOrdiniInArrivo();
-                chiudiModalTavolo();
-                renderizzaTavoli();
-                renderizzaVistaCucina();
-                renderizzaVistaBar();
-                aggiornaBadgeRepartiHeader();
-                mostraNotificaBanner(`${nomeTavolo(idTavolo).toUpperCase()} LIBERO (VERDE) E INCASSATO!`);
+
+                if (rimanenti.length > 0) {
+                    // Conto separato parziale: restano gli articoli non ancora pagati sul tavolo
+                    tav.ordini = rimanenti;
+                    const ciSonoCucinaAttesa = rimanenti.some(o => isProdottoCucina(o) && o.inviatoCucina && !o.prontoCucina);
+                    const ciSonoBarAttesa = rimanenti.some(o => isProdottoBar(o) && o.inviatoBar && !o.prontoBar);
+                    if (!ciSonoCucinaAttesa && tav.statoCucina === "in_attesa") tav.statoCucina = null;
+                    if (!ciSonoBarAttesa && tav.statoBar === "in_attesa") tav.statoBar = null;
+
+                    salvaTavoloSuCloud(idTavolo);
+                    controllaNuoviOrdiniInArrivo();
+                    renderizzaListaOrdiniTavolo();
+                    renderizzaTavoli();
+                    renderizzaVistaCucina();
+                    renderizzaVistaBar();
+                    aggiornaBadgeRepartiHeader();
+                    mostraNotificaBanner(`INCASSATO € ${recordStorico.totale.toFixed(2)} • RESTANO € ${sommaEuro(rimanenti).toFixed(2)}`);
+                } else {
+                    // Saldo completo: il tavolo torna libero
+                    const tsRighe = pagate.map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
+                    const primoTs = tsRighe.length ? Math.min(...tsRighe) : 0;
+                    const anticipoPendente = slotDiPrenotazione(idTavolo);
+                    const haAnticipo = Boolean(anticipoPendente && anticipoPendente.ordini.length > 0);
+                    const prenRimasta = (tav.prenotazione && (haAnticipo || !(tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs)))) ? tav.prenotazione : null;
+                    appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
+
+                    salvaTavoloSuCloud(idTavolo);
+                    controllaNuoviOrdiniInArrivo();
+                    chiudiModalTavolo();
+                    renderizzaTavoli();
+                    renderizzaVistaCucina();
+                    renderizzaVistaBar();
+                    aggiornaBadgeRepartiHeader();
+                    mostraNotificaBanner(`${nomeTavolo(idTavolo).toUpperCase()} LIBERO (VERDE) E INCASSATO!`);
+                }
             }
         }
 
@@ -3080,6 +3374,126 @@
         // =========================================================================
         // DETTAGLIO ORDINE & STORICO TAVOLI CHIUSI
         // =========================================================================
+        function apriModalSpostaTavolo() {
+            if (!tavoloSelezionatoId) return;
+            const srcId = Number(tavoloSelezionatoId);
+            if (srcId > 1000) return;
+            const tavSrc = getTavolo(srcId);
+            if (!tavSrc || tavSrc.ordini.length === 0) {
+                alert("Non c'è alcun ordine da spostare su questo tavolo.");
+                return;
+            }
+            document.getElementById("sposta-tavolo-sottotitolo").textContent = `Da ${nomeTavolo(srcId)} (${tavSrc.ordini.length} art. • € ${sommaEuro(tavSrc.ordini).toFixed(2)})`;
+
+            const lista = document.getElementById("lista-destinazioni-tavolo");
+            lista.innerHTML = "";
+
+            for (let destId = 1; destId <= appData.totalTavoli; destId++) {
+                if (destId === srcId) continue;
+                const tavDest = getTavolo(destId);
+                const occupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = occupato
+                    ? "p-3 rounded-2xl border text-left transition active:scale-95 bg-rose-600/15 border-rose-500/50 hover:border-rose-400"
+                    : "p-3 rounded-2xl border text-left transition active:scale-95 bg-emerald-600/15 border-emerald-500/60 hover:bg-emerald-600/25";
+                btn.onclick = () => eseguiSpostaTavolo(srcId, destId);
+                btn.innerHTML = `
+                    <div class="font-black text-sm ${occupato ? "text-rose-300" : "text-emerald-300"}">Tavolo ${destId}</div>
+                    <div class="text-[11px] ${occupato ? "text-rose-200/80" : "text-emerald-200/80"} mt-0.5">
+                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}
+                    </div>
+                `;
+                lista.appendChild(btn);
+            }
+
+            document.getElementById("modal-sposta-tavolo").classList.remove("hidden");
+        }
+
+        function chiudiModalSpostaTavolo() {
+            document.getElementById("modal-sposta-tavolo").classList.add("hidden");
+        }
+
+        function eseguiSpostaTavolo(srcId, destId) {
+            const tavSrc = getTavolo(srcId);
+            const tavDest = getTavolo(destId);
+            if (!tavSrc || tavSrc.ordini.length === 0) return;
+
+            const destOccupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
+            if (destOccupato) {
+                const ok = confirm(`Il Tavolo ${destId} è già occupato (€ ${sommaEuro(tavDest.ordini).toFixed(2)}).
+
+Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
+                if (!ok) return;
+
+                tavDest.ordini = tavDest.ordini.concat(JSON.parse(JSON.stringify(tavSrc.ordini)));
+                if (tavSrc.notaOrdine) {
+                    tavDest.notaOrdine = tavDest.notaOrdine ? `${tavDest.notaOrdine} | ${tavSrc.notaOrdine}` : tavSrc.notaOrdine;
+                }
+                if (tavSrc.statoCucina === "in_attesa") {
+                    tavDest.statoCucina = "in_attesa";
+                    tavDest.oraInvioCucina = tavSrc.oraInvioCucina || tavDest.oraInvioCucina || oraCorrenteStr();
+                    tavDest.tsInvioCucina = tavDest.tsInvioCucina || tavSrc.tsInvioCucina || Date.now();
+                } else if (tavSrc.statoCucina === "pronto" && !tavDest.statoCucina) {
+                    tavDest.statoCucina = "pronto";
+                    tavDest.oraProntoCucina = tavSrc.oraProntoCucina || oraCorrenteStr();
+                }
+                if (tavSrc.statoBar === "in_attesa") {
+                    tavDest.statoBar = "in_attesa";
+                    tavDest.oraInvioBar = tavSrc.oraInvioBar || tavDest.oraInvioBar || oraCorrenteStr();
+                    tavDest.tsInvioBar = tavDest.tsInvioBar || tavSrc.tsInvioBar || Date.now();
+                } else if (tavSrc.statoBar === "pronto" && !tavDest.statoBar) {
+                    tavDest.statoBar = "pronto";
+                    tavDest.oraProntoBar = tavSrc.oraProntoBar || oraCorrenteStr();
+                }
+                tavDest.stato = "occupato";
+                tavDest.operatore = tavSrc.operatore || tavDest.operatore || appData.operatoreCorrente;
+                if (!tavDest.oraApertura) {
+                    tavDest.oraApertura = tavSrc.oraApertura || oraCorrenteStr();
+                    tavDest.operatoreApertura = tavSrc.operatoreApertura || tavDest.operatore;
+                }
+            } else {
+                const prenDest = tavDest.prenotazione;
+                const ordiniCopia = JSON.parse(JSON.stringify(tavSrc.ordini));
+                appData.tavoli[keyTavolo(destId)] = {
+                    id: Number(destId),
+                    prenotazione: prenDest,
+                    tavoloRif: null,
+                    nomeCliente: "",
+                    stato: "occupato",
+                    ordini: ordiniCopia,
+                    statoCucina: tavSrc.statoCucina || null,
+                    statoBar: tavSrc.statoBar || null,
+                    operatore: tavSrc.operatore || appData.operatoreCorrente,
+                    oraApertura: tavSrc.oraApertura || oraCorrenteStr(),
+                    operatoreApertura: tavSrc.operatoreApertura || tavSrc.operatore || appData.operatoreCorrente,
+                    oraInvioCucina: tavSrc.oraInvioCucina || "",
+                    oraProntoCucina: tavSrc.oraProntoCucina || "",
+                    oraInvioBar: tavSrc.oraInvioBar || "",
+                    oraProntoBar: tavSrc.oraProntoBar || "",
+                    tsInvioCucina: tavSrc.tsInvioCucina || 0,
+                    prioCucina: tavSrc.prioCucina || null,
+                    prioBar: tavSrc.prioBar || null,
+                    tsInvioBar: tavSrc.tsInvioBar || 0,
+                    notaOrdine: tavSrc.notaOrdine || "",
+                    updatedAt: Date.now()
+                };
+            }
+
+            const prenSrc = tavSrc.prenotazione;
+            appData.tavoli[keyTavolo(srcId)] = creaTavoloLibero(srcId, prenSrc);
+
+            chiudiModalSpostaTavolo();
+            salvaTavoliInsieme([srcId, destId]);
+            controllaNuoviOrdiniInArrivo();
+            apriModalTavolo(destId);
+            renderizzaTavoli();
+            renderizzaVistaCucina();
+            renderizzaVistaBar();
+            aggiornaBadgeRepartiHeader();
+            mostraNotificaBanner(`ORDINE SPOSTATO DA TAVOLO ${srcId} A TAVOLO ${destId}!`);
+        }
+
         function apriDettaglioTavoloCorrente() {
             if (!tavoloSelezionatoId) return;
             const tav = getTavolo(tavoloSelezionatoId);
@@ -3332,10 +3746,13 @@
                 alert("Nessun ordine al tavolo per la stampa!");
                 return;
             }
+            stampaListaArticoliPreConto(tav, tav.ordini, "PRE-CONTO");
+        }
 
+        function stampaListaArticoliPreConto(tav, listaArticoli, etichetta) {
             const areaStampa = document.getElementById("area-stampa-ticket");
-            const totale = sommaEuro(tav.ordini);
-            const righe = raggruppaArticoli(tav.ordini);
+            const totale = sommaEuro(listaArticoli);
+            const righe = raggruppaArticoli(listaArticoli);
 
             const logoHTML = appData.logoBase64
                 ? `<div style="text-align:center; margin-bottom:4px;"><img src="${appData.logoBase64}" style="max-height:48px; margin:0 auto;"></div>`
@@ -3355,7 +3772,7 @@
             areaStampa.innerHTML = `
                 ${logoHTML}
                 <div style="text-align:center; font-weight:bold; font-size:16px; margin-bottom:4px;">${esc((appData.nomeLocale || "CAFFÈ MUSEO").toUpperCase())}</div>
-                <div style="text-align:center; font-size:11px; margin-bottom:8px;">PRE-CONTO ${nomeTavolo(tav.id).toUpperCase()}</div>
+                <div style="text-align:center; font-size:11px; margin-bottom:8px;">${esc(etichetta)} ${nomeTavolo(tav.id).toUpperCase()}</div>
                 <hr style="border:none; border-top:1px dashed #000; margin:6px 0;">
                 <div>Data: ${dataOraCorrenteStr()}</div>
                 <div>Cameriere: ${esc(tav.operatore || "--")}</div>
@@ -3834,6 +4251,9 @@ Numero persone (facoltativo);Guests (optional);Nombre de personnes (facultatif)
 Elimina prenotazione;Delete booking;Supprimer la réservation
 Ordine anticipato;Pre-order;Commande à l'avance
 Incasso;Payment;Encaissement
+Cerca prodotto...;Search product...;Rechercher un produit...
+Conto Separato;Split bill;Addition séparée
+Tutto;All;Tout
 Contanti;Cash;Espèces
 Carta;Card;Carte
 Cancella;Delete;Effacer
