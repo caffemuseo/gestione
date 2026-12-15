@@ -239,6 +239,13 @@
             <div class="flex items-center gap-2"><i class="fa-solid fa-bag-shopping text-sky-400 text-sm"></i><span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Asporto / Banco</span></div>
             <button type="button" onclick="nuovoAsporto()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition">+ Nuovo asporto</button>
         </div>
+        <div id="sezione-bancone" class="hidden max-w-7xl mx-auto mt-5 mb-3">
+            <div class="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-2xl mb-3">
+                <div class="flex items-center gap-2"><i class="fa-solid fa-martini-glass text-amber-400 text-sm"></i><span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Bancone</span></div>
+                <span class="text-[11px] text-slate-400">5 posti</span>
+            </div>
+            <div id="griglia-bancone" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4"></div>
+        </div>
         <div id="griglia-asporto" class="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4"></div>
     </main>
 
@@ -259,7 +266,10 @@
                         <i class="fa-solid fa-circle-info text-amber-400"></i> Dettaglio
                     </button>
                     <button type="button" id="btn-sposta-tavolo" onclick="apriModalSpostaTavolo()" class="hidden text-[11px] sm:text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Sposta ordine su un altro tavolo">
-                        <i class="fa-solid fa-right-left"></i> Sposta
+                        <i class="fa-solid fa-right-left"></i> <span id="txt-btn-sposta-tavolo">Sposta</span>
+                    </button>
+                    <button type="button" id="btn-separa-gruppo" onclick="separaDalGruppo()" class="hidden text-[11px] sm:text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Separa questo posto dal gruppo unito">
+                        <i class="fa-solid fa-scissors"></i> Separa
                     </button>
                 </div>
                 <button type="button" onclick="chiudiModalTavolo()" class="w-8 h-8 bg-slate-700/50 hover:bg-slate-700 text-slate-300 rounded-full flex items-center justify-center transition">
@@ -396,6 +406,24 @@
         </div>
     </div>
 
+    <!-- MODALE SPOSTA PRIORITA ORDINE -->
+    <div id="modal-sposta-priorita" class="hidden fixed inset-0 z-[80] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) chiudiSpostaPriorita()">
+        <div class="bg-slate-950 border border-slate-700 w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <h3 id="titolo-sposta-priorita" class="text-base font-bold text-amber-400 truncate">Sposta ordine</h3>
+                    <p id="sotto-sposta-priorita" class="text-[11px] text-slate-400 leading-snug"></p>
+                </div>
+                <button type="button" onclick="chiudiSpostaPriorita()" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-full flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-3 flex gap-2 shrink-0">
+                <button type="button" onclick="if(prioritaSposta) scegliPosizionePriorita(0)" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-xs transition active:scale-95">⏫ PORTA AL 1° POSTO</button>
+                <button type="button" onclick="if(prioritaSposta) scegliPosizionePriorita(listaAttesaReparto(prioritaSposta.reparto).length - 1)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold py-3 rounded-xl text-xs transition active:scale-95">⏬ MANDA ALL'ULTIMO</button>
+            </div>
+            <div id="lista-posizioni-priorita" class="px-3 pb-4 space-y-2 overflow-y-auto"></div>
+        </div>
+    </div>
+
     <!-- ========================================== -->
     <!-- MODALE DISPLAY CUCINA (KDS)                -->
     <!-- ========================================== -->
@@ -462,7 +490,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="esportaStoricoCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition">CSV</button>
+                    <button type="button" onclick="annullaUltimaChiusura()" class="px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-bold">↩ Annulla ultima chiusura</button><button type="button" onclick="scaricaBackupCompleto()" class="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-200 text-xs font-bold">⬇ Backup completo</button><button type="button" onclick="esportaStoricoCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition">CSV</button>
                     <button type="button" onclick="svuotaStorico()" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 px-3 py-1.5 rounded-xl text-xs font-bold transition">
                         Svuota
                     </button>
@@ -530,6 +558,22 @@
                     </div>
                 </div>
 
+                <!-- SEZIONE BANCONE -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                    <h3 class="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2"><i class="fa-solid fa-martini-glass"></i> Bancone (5 posti)</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Se acceso, sotto i tavoli e prima dell'asporto compaiono i 5 posti del bancone, che funzionano come tavoli: prenotazione, nome, ordine e conto per posto. Se spento, resta nascosto.</p>
+                    <label class="flex items-center gap-2 cursor-pointer bg-slate-900 border border-slate-700 px-3 py-2.5 rounded-xl">
+                        <input type="checkbox" id="admin-bancone-attivo" onchange="impostaBanconeAttivo(this.checked)" class="accent-emerald-500 w-4 h-4">
+                        <span class="text-xs font-semibold text-slate-200">Mostra il bancone nella mappa tavoli</span>
+                    </label>
+                </div>
+                <!-- SEZIONE BACKUP -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                    <h3 class="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2"><i class="fa-solid fa-download"></i> Backup completo</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Scarica tutto in un file: menu, tavoli aperti, storico, operatori e impostazioni. Tienilo da parte: se succede qualcosa, lo hai salvato.</p>
+                    <button type="button" onclick="scaricaBackupCompleto()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-2.5 rounded-xl text-xs font-bold transition">⬇ Scarica backup completo</button>
+                </div>
+
                 <!-- SEZIONE OPERATORI -->
                 <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
                     <h3 class="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2">
@@ -569,6 +613,7 @@
                             </button>
                         </div>
                     </div>
+                    <div id="avviso-senza-reparto" class="mb-3"></div>
                     <div id="lista-admin-categorie" class="space-y-4"></div>
                 </div>
 
@@ -725,8 +770,9 @@
         <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col max-h-[85dvh]">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
                 <div>
-                    <h3 class="text-base font-bold text-amber-400">Sposta Ordine</h3>
+                    <h3 class="text-base font-bold text-amber-400">Sposta / Unisci Ordine</h3>
                     <p id="sposta-tavolo-sottotitolo" class="text-xs text-slate-400">Scegli il tavolo di destinazione</p>
+                    <p class="text-[11px] text-amber-200/90 mt-1 leading-snug">Posto libero = l'ordine si sposta lì.<br>Posto del bancone già occupato = i posti si <b>uniscono: restano rossi entrambi, unico conto</b>.</p>
                 </div>
                 <button type="button" onclick="chiudiModalSpostaTavolo()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-full flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
@@ -879,20 +925,195 @@
             for (let i = 1; i <= appData.totalTavoli; i++) a.push(i);
             for (let i = 1; i <= NUM_ASPORTO; i++) a.push(1000 + i);
             for (let i = 1; i <= NUM_PRENOTATI(); i++) a.push(2000 + i);
+            if (appData.banconeAttivo) for (let i = 1; i <= NUM_BANCONE; i++) a.push(3000 + i);
             return a;
         }
 
+        const NUM_BANCONE = 5;
+        let ultimoContoChiuso = null; let chiusuraInCorso = false;
+        let allarmeProntoTimer = null; let allarmeProntoAscoltato = false;
+        let prioritaSposta = null;
+        function isBancone(id) { const n = Number(id); return n > 3000 && n <= 3000 + NUM_BANCONE; }
+        function isSlotAnticipato(id) { const n = Number(id); return n > 2000 && n <= 2000 + NUM_PRENOTATI(); }
+        function impostaBanconeAttivo(attivo) { appData.banconeAttivo = Boolean(attivo); salvaDati(); renderizzaTavoli(); }
+        function gruppoDi(id) { const tav = getTavolo(id); const g = Array.isArray(tav.gruppoBancone) ? tav.gruppoBancone.map(Number).filter(n => isBancone(n)) : []; return [...new Set(g.includes(Number(id)) ? g : [Number(id), ...g])].sort((a,b)=>a-b); }
+        function membriGruppo(id) { return gruppoDi(id); }
+        function inGruppoBancone(id) { return gruppoDi(id).length > 1; }
+        function totaleGruppo(id) { return membriGruppo(id).reduce((s, m) => s + sommaEuro(getTavolo(m).ordini), 0); }
+        function artGruppo(id) { return membriGruppo(id).reduce((s, m) => s + (getTavolo(m).ordini || []).length, 0); }
+        function ordiniGruppo(id) { const out=[]; for (const m of membriGruppo(id)) for (const o of getTavolo(m).ordini) out.push(o); return out; }
+        function ordiniDaChiudere(id) { return inGruppoBancone(id) ? ordiniGruppo(id) : getTavolo(id).ordini; }
+        function tavVirtualeChiusura(id) { const tav = getTavolo(id); return { ...tav, ordini: ordiniDaChiudere(id) }; }
+        function impostaGruppoBancone(membri, salva=true) { const ms=[...new Set(membri.map(Number))].sort((a,b)=>a-b); for (const m of ms) { const tav=getTavolo(m); tav.gruppoBancone = ms.length>1 ? ms.slice() : null; tav.stato = (tav.ordini.length>0 || ms.length>1) ? "occupato" : "libero"; } if (salva) salvaTavoliInsieme(ms); }
+        function separaDalGruppo() {
+            if (!tavoloSelezionatoId) return; const id=Number(tavoloSelezionatoId); const g=gruppoDi(id);
+            if (g.length<=1) return;
+            const resto=g.filter(m=>m!==id);
+            if (!confirm(`Separare ${nomeTavolo(id)} dal gruppo ${g.map(nomeTavolo).join(" + ")}?\n\n${nomeTavolo(id)} torna conto da solo con i suoi articoli, gli altri restano uniti.`)) return;
+            getTavolo(id).gruppoBancone=null; impostaGruppoBancone(resto);
+            renderizzaTavoli(); renderizzaListaOrdiniTavolo(); aggiornaTitoloModalTavolo();
+            mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} SEPARATO DAL GRUPPO`);
+        }
+        function annullaUltimaChiusura() {
+            if (!ultimoContoChiuso) { alert("Nessuna chiusura da annullare: non è stato chiuso nessun conto in questa sessione."); return; }
+            if (prompt("Password amministratore per annullare l'ultima chiusura:") !== appData.adminPassword) { alert("Password errata."); return; }
+            const snap = ultimoContoChiuso.snapshot;
+            const occupatiOra = snap.filter(s => (getTavolo(s.id).ordini || []).length > 0);
+            if (occupatiOra.length > 0 && !confirm(`Attenzione: ${occupatiOra.map(s => nomeTavolo(s.id)).join(", ")} ora ha già un ordine nuovo.\n\nAnnullare comunque l'ultima chiusura? L'ordine nuovo su quei tavoli verrà sostituito da quello riaperto.`)) return;
+            if (!confirm(`Annullare l'ultima chiusura?\n\n${snap.map(s => nomeTavolo(s.id)).join(" + ")} tornerà occupato con gli stessi articoli e lo stesso totale.`)) return;
+            appData.storico = appData.storico.filter(r => r.id !== ultimoContoChiuso.recordId);
+            if (isFirebaseInitialized && db) db.ref("barData/storico/" + ultimoContoChiuso.recordId).remove();
+            const ids = snap.map(s => s.id);
+            for (const s of snap) appData.tavoli[keyTavolo(s.id)] = JSON.parse(JSON.stringify(s.tav));
+            ultimoContoChiuso = null;
+            salvaTavoliInsieme(ids);
+            renderizzaTavoli(); renderizzaVistaCucina(); renderizzaVistaBar(); aggiornaBadgeRepartiHeader();
+            try { renderizzaStorico(); } catch(e) {}
+            mostraNotificaBanner("ULTIMA CHIUSURA ANNULLATA: CONTO RIAPERTO");
+        }
+        function scaricaBackupCompleto() {
+            try {
+                const data = new Date(); const pad = n => String(n).padStart(2, "0");
+                const nome = `backup_caffe_museo_${data.getFullYear()}-${pad(data.getMonth()+1)}-${pad(data.getDate())}_${pad(data.getHours())}${pad(data.getMinutes())}.json`;
+                const contenuto = JSON.stringify({ app: "Caffe Museo POS", esportatoIl: data.toISOString(), appData }, null, 2);
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([contenuto], { type: "application/json;charset=utf-8" }));
+                a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                mostraNotificaBanner("BACKUP COMPLETO SCARICATO");
+            } catch(e) { alert("Non riesco a scaricare il backup: " + e.message); }
+        }
+        function prodottiSenzaReparto() {
+            const out = [];
+            (appData.menu || []).forEach(cat => {
+                if (!cat.inCucina && !cat.inBar) (cat.prodotti || []).forEach(pr => out.push({ categoria: cat.nome, nome: pr.nome }));
+            });
+            return out;
+        }
+        function aggiornaAvvisoSenzaReparto() {
+            const box = document.getElementById("avviso-senza-reparto"); if (!box) return;
+            const lista = prodottiSenzaReparto();
+            if (lista.length === 0) { box.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-xs font-semibold px-3 py-2.5 rounded-xl">✓ Tutti i prodotti hanno un reparto: vanno in cucina, al bar, o a entrambi.</div>`; return; }
+            const perCat = {}; lista.forEach(x => (perCat[x.categoria] = perCat[x.categoria] || []).push(x.nome));
+            box.innerHTML = `<div class="bg-rose-500/15 border-2 border-rose-500 text-rose-100 px-3 py-3 rounded-xl">
+                <div class="font-black text-sm">⚠ ${lista.length} PRODOTTI SENZA REPARTO: NON ARRIVANO NÉ IN CUCINA NÉ AL BAR</div>
+                <div class="text-xs mt-1">Se li ordini, restano fermi e nessuno li prepara. Tocca la categoria qui sotto e accendi <b>Cucina</b> o <b>Bar</b>.</div>
+                <div class="text-xs mt-2 space-y-0.5">${Object.entries(perCat).map(([c, ns]) => `<div><b>${esc(c)}:</b> ${ns.map(esc).join(", ")}</div>`).join("")}</div>
+            </div>`;
+        }
+        async function richiediWakeLockSilenzioso() {
+            try {
+                if (!("wakeLock" in navigator) || wakeLockSentinel) return;
+                wakeLockSentinel = await navigator.wakeLock.request("screen");
+                wakeLockVoluto = true;
+                const btn = document.getElementById("btn-wake-lock"); const txt = document.getElementById("txt-wake-lock");
+                if (btn) btn.classList.add("border-amber-500/60", "text-amber-300"); if (txt) txt.textContent = "Schermo Acceso";
+                wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; if (btn) btn.classList.remove("border-amber-500/60", "text-amber-300"); if (txt) txt.textContent = "Schermo Auto"; });
+            } catch(e) {}
+        }
+        function emettiSuonoPronto() {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+                const ctx = new AC(); const t0 = ctx.currentTime;
+                [0, 0.35, 0.7].forEach((d, i) => {
+                    const o = ctx.createOscillator(); const g = ctx.createGain();
+                    o.type = "sine"; o.frequency.setValueAtTime(i === 2 ? 880 : 587.33, t0 + d);
+                    g.gain.setValueAtTime(0.35, t0 + d); g.gain.exponentialRampToValueAtTime(0.01, t0 + d + 0.3);
+                    o.connect(g); g.connect(ctx.destination); o.start(t0 + d); o.stop(t0 + d + 0.32);
+                });
+            } catch(e) {}
+        }
+        function mostraNotificaSistema(titolo, corpo, tag) {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            try { new Notification(titolo, { body: corpo, tag: tag, renotify: true, requireInteraction: true, silent: false }); } catch(e) {}
+        }
+        function avviaAllarmePronto(titolo, corpo, tag) {
+            fermaAllarmePronto();
+            emettiSuonoPronto();
+            mostraNotificaSistema(titolo, corpo, tag);
+            if ("vibrate" in navigator) navigator.vibrate([500, 200, 500, 200, 500]);
+            let cicli = 0;
+            allarmeProntoTimer = setInterval(() => {
+                if (!document.hidden) { fermaAllarmePronto(); return; }
+                cicli++; if (cicli > 14) { fermaAllarmePronto(); return; }
+                emettiSuonoPronto();
+                mostraNotificaSistema(titolo, corpo, tag);
+                if ("vibrate" in navigator) navigator.vibrate([500, 200, 500]);
+            }, 4000);
+            if (!allarmeProntoAscoltato) {
+                allarmeProntoAscoltato = true;
+                document.addEventListener("visibilitychange", () => { if (!document.hidden) fermaAllarmePronto(); });
+                document.addEventListener("click", () => fermaAllarmePronto(), { once: false });
+            }
+        }
+        function fermaAllarmePronto() { if (allarmeProntoTimer) { clearInterval(allarmeProntoTimer); allarmeProntoTimer = null; } }
+        function listaAttesaReparto(reparto) {
+            const isC = reparto === "cucina";
+            return idsTavoli().map(i => getTavolo(i))
+                .filter(t => t && (isC ? t.statoCucina : t.statoBar) === "in_attesa" && t.ordini.length > 0)
+                .map(t => ({ t, p: (isC ? (t.prioCucina || t.tsInvioCucina) : (t.prioBar || t.tsInvioBar)) || 0 }))
+                .sort((a, b) => a.p - b.p);
+        }
+        function spostaOrdineRepartoA(reparto, id, dest) {
+            const isC = reparto === "cucina";
+            const lista = listaAttesaReparto(reparto);
+            const idx = lista.findIndex(x => x.t.id === Number(id));
+            if (idx < 0) return;
+            dest = Math.max(0, Math.min(lista.length - 1, dest));
+            if (idx === dest) return;
+            const valori = lista.map(x => x.p);
+            for (let k = 1; k < valori.length; k++) if (valori[k] <= valori[k - 1]) valori[k] = valori[k - 1] + 1;
+            const nuovo = lista.slice();
+            const [spostato] = nuovo.splice(idx, 1);
+            nuovo.splice(dest, 0, spostato);
+            const daSalvare = [];
+            nuovo.forEach((x, k) => {
+                const attuale = isC ? x.t.prioCucina : x.t.prioBar;
+                if (attuale !== valori[k]) {
+                    if (isC) x.t.prioCucina = valori[k]; else x.t.prioBar = valori[k];
+                    daSalvare.push(x.t.id);
+                }
+            });
+            if (daSalvare.length) salvaTavoliInsieme(daSalvare);
+            renderizzaVistaCucina(); renderizzaVistaBar();
+            mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} ORA AL ${dest + 1}° POSTO ${reparto === "cucina" ? "IN CUCINA" : "AL BAR"} (era ${idx + 1}°)`);
+        }
+        function apriSpostaPriorita(reparto, id) {
+            const lista = listaAttesaReparto(reparto);
+            const idx = lista.findIndex(x => x.t.id === Number(id));
+            if (idx < 0) return;
+            prioritaSposta = { reparto, id: Number(id) };
+            document.getElementById("titolo-sposta-priorita").textContent = `Sposta ${nomeTavolo(id)} in ${reparto === "cucina" ? "Cucina" : "Bar"}`;
+            document.getElementById("sotto-sposta-priorita").textContent = `Ora è al ${idx + 1}° posto di ${lista.length}. Tocca la posizione dove deve andare: gli altri scendono giù di uno.`;
+            const isC = reparto === "cucina";
+            document.getElementById("lista-posizioni-priorita").innerHTML = lista.map((x, k) => {
+                const pren = prenTestoReparto(x.t);
+                const nPezzi = x.t.ordini.filter(o => (isC ? isProdottoCucina(o) : isProdottoBar(o)) && o.inviatoCucina === undefined ? false : true).length;
+                const qui = k === idx;
+                return `<button type="button" onclick="scegliPosizionePriorita(${k})" class="w-full flex items-center gap-2 px-3 py-3 rounded-xl border text-left transition active:scale-[0.99] ${qui ? "bg-amber-500/20 border-amber-500 text-amber-200" : "bg-slate-900 border-slate-700 text-slate-100 hover:bg-slate-800"}">
+                    <span class="font-black text-xl w-8 shrink-0 text-center">${k + 1}°</span>
+                    <span class="flex-1 min-w-0"><span class="block font-bold truncate">${nomeTavolo(x.t.id).toUpperCase()}${x.t.nomeCliente ? ` <span class="text-amber-300">• ${esc(x.t.nomeCliente)}</span>` : ""}</span>
+                    ${pren ? `<span class="block text-[11px] text-red-300 font-bold">● PRENOTAZIONE: ${esc(pren)}</span>` : ""}
+                    <span class="block text-[11px] text-slate-400">${isC ? (x.t.oraInvioCucina || "") : (x.t.oraInvioBar || "")} • ${x.t.ordini.length} art.</span></span>
+                    ${qui ? '<span class="text-[10px] font-black bg-amber-500 text-slate-950 px-2 py-1 rounded-full shrink-0">SEI QUI</span>' : '<span class="text-[10px] font-bold text-slate-400 shrink-0">VAI QUI →</span>'}
+                </button>`;
+            }).join("");
+            document.getElementById("modal-sposta-priorita").classList.remove("hidden");
+        }
+        function chiudiSpostaPriorita() { document.getElementById("modal-sposta-priorita").classList.add("hidden"); prioritaSposta = null; }
+        function scegliPosizionePriorita(dest) {
+            if (!prioritaSposta) return;
+            const { reparto, id } = prioritaSposta;
+            chiudiSpostaPriorita();
+            spostaOrdineRepartoA(reparto, id, dest);
+        }
         function nomeTavolo(id) {
             const n = Number(id);
+            if (isBancone(n)) return `Bancone Posto ${n - 3000}`;
             if (n > 2000) {
                 const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
                 return t && t.tavoloRif ? `Tavolo ${t.tavoloRif} (prenotato)` : `Prenotazione ${n - 2000}`;
             }
-            if (n > 1000) {
-                const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
-                const cl = t && t.nomeCliente ? ` (${t.nomeCliente})` : "";
-                return `Asporto ${n - 1000}${cl}`;
-            }
+            if (n > 1000) return `Asporto ${n - 1000}`;
             return `Tavolo ${id}`;
         }
 
@@ -929,7 +1150,7 @@
         function modificaNomeClienteTavolo() {
             if (!tavoloSelezionatoId) return;
             const n = Number(tavoloSelezionatoId);
-            if (n > 1000) return;
+            if (n > 1000 && !isBancone(n)) return;
             const tav = getTavolo(n);
             const nuovo = prompt(`Nome per ${nomeTavolo(n)} (es. Giulia):`, tav.nomeCliente || "");
             if (nuovo === null) return;
@@ -1003,6 +1224,7 @@
                 prenotazione: normalizzaPrenotazione(prenotazione),
                 tavoloRif: Number(tavoloRif) || null,
                 nomeCliente: String(nomeClienteDaMantenere || "").trim().slice(0, 40),
+                gruppoBancone: null,
                 id: Number(id),
                 stato: "libero",
                 ordini: [],
@@ -1027,7 +1249,8 @@
                 id: Number(id),
                 prenotazione: normalizzaPrenotazione(raw.prenotazione),
                 tavoloRif: Number(raw.tavoloRif) || null,
-                nomeCliente: String(raw.nomeCliente || "").trim().slice(0, 40), // nome tavolo: resta anche senza ordini, si azzera solo a conto chiuso
+                nomeCliente: String(raw.nomeCliente || "").trim().slice(0, 40),
+                gruppoBancone: (Array.isArray(raw.gruppoBancone) && raw.gruppoBancone.length > 1) ? [...new Set(raw.gruppoBancone.map(Number))].sort((a,b)=>a-b) : null,
                 stato: isOccupato ? "occupato" : "libero",
                 ordini: ordiniArr,
                 statoCucina: isOccupato && ["in_attesa", "pronto"].includes(raw.statoCucina) ? raw.statoCucina : null,
@@ -1068,6 +1291,8 @@
                 appData.notePredefinite = ["Senza insalata", "Ben cotto", "Molto caldo"];
             }
             appData.totalTavoli = Math.min(100, Math.max(1, parseInt(appData.totalTavoli, 10) || 8));
+            appData.banconeAttivo = Boolean(appData.banconeAttivo);
+            appData.banconePosti = 5;
             if (!appData.pinOperatori || typeof appData.pinOperatori !== "object") appData.pinOperatori = {};
 
             if (!Array.isArray(appData.menu)) {
@@ -1163,6 +1388,7 @@
         function salvaDati(idTavoloSpecifico = null) {
             if (isApplyingRemote) return;
             sanitizzaDati();
+            try { const vecchio = localStorage.getItem("caffe_museo_pos_db"); if (vecchio) localStorage.setItem("caffe_museo_pos_db_backup", vecchio); } catch(e) {}
             localStorage.setItem("caffe_museo_pos_db", JSON.stringify(appData));
 
             if (isFirebaseInitialized && db) {
@@ -1291,9 +1517,12 @@
 
         function notificaProntoReparto(reparto, idTavolo) {
             if (["cucina", "bar"].includes(ruoloDispositivo())) return;
-            mostraNotificaBanner(`${reparto} PRONTO - ${nomeTavolo(idTavolo).toUpperCase()}!`);
-            emettiSuonoNotifica();
-            if ("vibrate" in navigator) navigator.vibrate([400, 150, 400]);
+            const titolo = `${reparto.toUpperCase()} PRONTO`;
+            const corpo = `${nomeTavolo(idTavolo).toUpperCase()} è pronto! Tocca per aprire.`;
+            mostraNotificaBanner(`${titolo} - ${nomeTavolo(idTavolo).toUpperCase()}!`);
+            avviaAllarmePronto(titolo, corpo, `pronto-${reparto}-${idTavolo}`);
+            document.title = `🔔 ${titolo} - ${nomeTavolo(idTavolo)}`;
+            setTimeout(() => { document.title = `${appData.nomeLocale || "Caffè Museo"} - POS & Cucina`; }, 30000);
         }
 
         function ruoloDispositivo() {
@@ -1351,14 +1580,22 @@
 
         function caricaDatiIniziali() {
             const locale = localStorage.getItem("caffe_museo_pos_db");
+            let caricato = false;
             if (locale) {
                 try {
                     const parsed = JSON.parse(locale);
-                    appData = Object.assign({}, defaultData, parsed);
+                    appData = Object.assign({}, defaultData, parsed); caricato = true;
                 } catch (e) {
-                    console.error("Errore lettura localStorage", e);
+                    console.error("Errore lettura localStorage, provo il backup", e);
+                    try {
+                        const bk = localStorage.getItem("caffe_museo_pos_db_backup");
+                        const parsedBk = JSON.parse(bk);
+                        appData = Object.assign({}, defaultData, parsedBk); caricato = true;
+                        setTimeout(() => mostraNotificaBanner("DATI RIPRISTINATI DAL BACKUP (ultimo salvataggio valido)"), 500);
+                    } catch (e2) { console.error("Backup non leggibile", e2); }
                 }
             }
+            if (!caricato && locale) { try { localStorage.setItem("caffe_museo_pos_db_corrotto_" + Date.now(), locale); } catch(e) {} }
             sanitizzaDati();
             controllaNuoviOrdiniInArrivo();
             aggiornaInterfaccia();
@@ -1729,12 +1966,19 @@
 
             const contAsporto = document.getElementById("griglia-asporto");
             contAsporto.innerHTML = "";
+            const sezBancone = document.getElementById("sezione-bancone");
+            const contBancone = document.getElementById("griglia-bancone");
+            if (sezBancone) sezBancone.classList.toggle("hidden", !appData.banconeAttivo);
+            if (contBancone) contBancone.innerHTML = "";
             for (const i of idsTavoli()) {
                 const tav = getTavolo(i);
-                const occupato = Array.isArray(tav.ordini) && tav.ordini.length > 0 && tav.stato !== "libero";
-                const totaleTavolo = sommaEuro(tav.ordini);
-                if (i > 2000) continue; // gli ordini anticipati non compaiono sulla mappa
-                if (i > 1000 && !occupato) continue;
+                const inGruppo = isBancone(i) && inGruppoBancone(i);
+                const gruppoOcc = inGruppo && membriGruppo(i).some(m => (getTavolo(m).ordini || []).length > 0);
+                const occupato = (Array.isArray(tav.ordini) && tav.ordini.length > 0 && tav.stato !== "libero") || gruppoOcc;
+                const totaleTavolo = inGruppo ? totaleGruppo(i) : sommaEuro(tav.ordini);
+                const nArtGruppo = inGruppo ? artGruppo(i) : tav.ordini.length;
+                if (isSlotAnticipato(i)) continue;
+                if (i > 1000 && i < 3000 && !occupato) continue;
 
                 const statoStile = occupato
                     ? "bg-rose-600/25 border-rose-500 text-slate-100"
@@ -1758,7 +2002,7 @@
                     }
                 }
 
-                if (i <= 1000) {
+                if (i <= 1000 || isBancone(i)) {
                     if (tav.prenotazione) {
                         const pr = tav.prenotazione;
                         let nAnt = 0;
@@ -1770,6 +2014,33 @@
                     }
                 }
 
+                if (inGruppo) {
+                    const membri = membriGruppo(i);
+                    if (i !== membri[0]) continue;
+                    const fused = document.createElement("div");
+                    fused.className = "border-2 rounded-2xl bg-rose-600/25 border-rose-500 text-slate-100 shadow-md overflow-hidden cursor-pointer transition active:scale-[0.99]";
+                    fused.style.gridColumn = `span ${Math.min(membri.length, 5)}`;
+                    fused.innerHTML = `
+                        <div class="px-2.5 pt-2.5 pb-2 border-b border-rose-500/40 flex items-center justify-between gap-1 flex-wrap">
+                            <span class="font-bold text-sm text-rose-300">Bancone Posti ${membri.map(m => m - 3000).join(" + ")} <span class="text-amber-300">• ${membri.map(m => { const tm = getTavolo(m); return tm.nomeCliente ? esc(tm.nomeCliente) : ""; }).filter(Boolean).join(" + ") || ""}</span></span>
+                            <span class="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full uppercase">Unito ${membri.map(m => m - 3000).join("+")} • Unico conto</span>
+                        </div>
+                        <div class="flex divide-x divide-rose-500/40">
+                            ${membri.map(m => { const tm = getTavolo(m); return `
+                            <div class="flex-1 min-w-0 px-2.5 py-2 cursor-pointer hover:bg-rose-500/10 transition" onclick="clickTavolo(${m})">
+                                <div class="font-bold text-xs text-rose-200 truncate">Posto ${m - 3000}${tm.nomeCliente ? ` <span class="text-amber-300">• ${esc(tm.nomeCliente)}</span>` : ""}</div>
+                                ${tm.prenotazione ? `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${m})" class="mt-1 inline-flex items-center gap-1 bg-red-600/25 border border-red-500 text-red-100 font-bold text-[10px] px-1.5 py-0.5 rounded-lg"><span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span><span class="truncate">${esc(tm.prenotazione.nome)}${tm.prenotazione.ora ? " " + esc(tm.prenotazione.ora) : ""}</span></button>` : ""}
+                                <div class="text-base font-black text-white mt-0.5">€ ${sommaEuro(tm.ordini).toFixed(2)}</div>
+                                <div class="text-[10px] text-rose-200">${(tm.ordini || []).length} art.</div>
+                            </div>`; }).join("")}
+                        </div>
+                        <div class="px-2.5 py-1.5 border-t border-rose-500/40 flex items-center justify-between text-[11px] text-rose-200">
+                            <span><b class="text-white">Totale gruppo € ${totaleGruppo(i).toFixed(2)}</b> • ${nArtGruppo} art. • tocca un posto per aprirlo</span>
+                            <span>${esc(tav.operatore || "--")}</span>
+                        </div>`;
+                    contBancone.appendChild(fused);
+                    continue;
+                }
                 const card = document.createElement("div");
                 card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
                 card.onclick = () => clickTavolo(i);
@@ -1787,14 +2058,14 @@
                         <span>${occupato ? esc(tav.operatore || "--") : "--"}</span>
                     </div>
                 `;
-                (i > 1000 ? contAsporto : container).appendChild(card);
+                if (isBancone(i)) contBancone.appendChild(card); else if (i > 1000) contAsporto.appendChild(card); else container.appendChild(card);
             }
         }
 
         // ---- Prenotazioni tavolo ----
         function apriRiepilogoPrenotazioni() {
             const lista = Object.values(appData.tavoli)
-                .filter(t => t && t.prenotazione && Number(t.id) <= 1000)
+                .filter(t => t && t.prenotazione && (Number(t.id) <= 1000 || isBancone(t.id)))
                 .sort((a, b) => (a.prenotazione.ora || "99:99").localeCompare(b.prenotazione.ora || "99:99"));
             const totale = lista.reduce((n, t) => n + (t.prenotazione.persone || 0), 0);
             document.getElementById("riepilogo-pren-lista").innerHTML = lista.length ? lista.map(t => {
@@ -2014,7 +2285,7 @@
 
         // Tocco sulla scheda di un tavolo: se è libero e c'è un ordine anticipato, chiede se il cliente è arrivato
         function clickTavolo(i) {
-            if (Number(i) <= 1000) {
+            if (Number(i) <= 1000 || isBancone(i)) {
                 const tav = getTavolo(i);
                 const sl = slotDiPrenotazione(i);
                 if (tav.prenotazione && sl && sl.ordini.length > 0 && tav.ordini.length === 0) {
@@ -2031,7 +2302,7 @@
         function prenTestoReparto(tav) {
             const pr = tav && tav.prenotazione;
             if (!pr) return "";
-            if (!(Number(tav.id) > 2000) && !pr.arrivata) {
+            if (!isSlotAnticipato(tav.id) && !pr.arrivata) {
                 const ts = (tav.ordini || []).map(o => parseInt(String(o.uuid || "").split("_")[0], 10)).filter(n => n > 0);
                 if (!prenotazioneConsumata(pr, ts.length ? Math.min(...ts) : 0)) return "";
             }
@@ -2144,8 +2415,9 @@
             renderizzaListaOrdiniTavolo();
 
             const btnSposta = document.getElementById("btn-sposta-tavolo");
-            if (btnSposta) btnSposta.classList.toggle("hidden", Number(idTavolo) > 1000);
-            document.getElementById("btn-chiudi-conto").classList.toggle("hidden", Number(idTavolo) > 2000);
+            const btnSepara = document.getElementById("btn-separa-gruppo"); if (btnSepara) btnSepara.classList.toggle("hidden", !inGruppoBancone(idTavolo));
+            if (btnSposta) { btnSposta.classList.toggle("hidden", Number(idTavolo) > 1000 && !isBancone(idTavolo)); const lblSposta = document.getElementById("txt-btn-sposta-tavolo"); if (lblSposta) lblSposta.textContent = isBancone(idTavolo) ? "Sposta / Unisci" : "Sposta"; }
+            document.getElementById("btn-chiudi-conto").classList.toggle("hidden", isSlotAnticipato(idTavolo));
             document.getElementById("modal-tavolo").classList.remove("hidden");
         }
 
@@ -2201,12 +2473,13 @@
             const btnCl = document.getElementById("btn-nome-cliente-asporto");
             const txtCl = document.getElementById("txt-nome-cliente-asporto");
             if (btnCl && txtCl) {
-                const mostraNome = isAsp || n <= 1000;
+                const mostraNome = isAsp || n <= 1000 || isBancone(n);
                 btnCl.classList.toggle("hidden", !mostraNome);
                 txtCl.textContent = tav.nomeCliente ? tav.nomeCliente : "+ Nome";
                 btnCl.onclick = () => { if (isAsp) modificaNomeClienteAsporto(); else modificaNomeClienteTavolo(); };
             }
-            document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione
+            if (inGruppoBancone(tavoloSelezionatoId)) document.getElementById("modal-tavolo-titolo").textContent = `${membriGruppo(tavoloSelezionatoId).map(nomeTavolo).join(" + ")} • UNICO CONTO € ${totaleGruppo(tavoloSelezionatoId).toFixed(2)} (chiudere il conto chiude tutto il gruppo)`;
+            else document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione
                 ? `${nomeTavolo(tavoloSelezionatoId)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}`
                 : `${nomeTavolo(tavoloSelezionatoId)}`;
         }
@@ -2534,15 +2807,18 @@
         function chiudiConto() {
             if (!tavoloSelezionatoId) return;
             const tav = getTavolo(tavoloSelezionatoId);
-            if (!tav || tav.ordini.length === 0) {
+            const gruppoChiusura = inGruppoBancone(tavoloSelezionatoId);
+            const ordiniChiusura = gruppoChiusura ? ordiniGruppo(tavoloSelezionatoId) : tav.ordini;
+            if (!tav || ordiniChiusura.length === 0) {
                 alert("Il tavolo non ha ordini da chiudere!");
                 return;
             }
-            if (tav.ordini.some(o => o.bozza)) {
+            if (gruppoChiusura && !confirm(`Stai chiudendo UN unico conto per tutto il gruppo ${membriGruppo(tavoloSelezionatoId).map(nomeTavolo).join(" + ")}: € ${totaleGruppo(tavoloSelezionatoId).toFixed(2)}\n\nTutti i posti del gruppo torneranno liberi.\nOK = chiudi tutto il gruppo`)) return;
+            if (ordiniChiusura.some(o => o.bozza)) {
                 alert("Ci sono articoli non inviati: premi Invia Ordine oppure rimuovili prima di incassare.");
                 return;
             }
-            gruppiPagamentoSeparato = raggruppaArticoli(tav.ordini).map((g, i) => ({
+            gruppiPagamentoSeparato = raggruppaArticoli(ordiniChiusura).map((g, i) => ({
                 chiave: i,
                 nome: g.nome,
                 prezzoUnitario: g.prezzoUnitario,
@@ -2632,7 +2908,8 @@
 
         function aggiornaTotaliPagamento() {
             if (!tavoloSelezionatoId) return;
-            const tav = getTavolo(tavoloSelezionatoId);
+            const tav = tavVirtualeChiusura(tavoloSelezionatoId);
+            const inGruppoPag = inGruppoBancone(tavoloSelezionatoId);
             const totaleTav = sommaEuro(tav.ordini);
             const infoRim = document.getElementById("pag-rimanente-info");
             const sottotit = document.getElementById("pag-sottotitolo");
@@ -2642,21 +2919,21 @@
                 const totSel = sommaEuro(pagate);
                 const totRim = sommaEuro(rimanenti);
                 document.getElementById("pag-totale").textContent = `€ ${totSel.toFixed(2)}`;
-                sottotit.textContent = `Conto separato (${pagate.length} di ${tav.ordini.length} art.)`;
+                sottotit.textContent = `Conto separato (${pagate.length} di ${tav.ordini.length} art.)${inGruppoPag ? " • gruppo " + membriGruppo(tavoloSelezionatoId).map(m => m - 3000).join("+") : ""}`;
                 infoRim.textContent = rimanenti.length > 0
                     ? `Resteranno € ${totRim.toFixed(2)} (${rimanenti.length} art.) sul tavolo`
                     : `Stai saldando tutto il tavolo`;
                 infoRim.classList.remove("hidden");
             } else {
                 document.getElementById("pag-totale").textContent = `€ ${totaleTav.toFixed(2)}`;
-                sottotit.textContent = "Totale da incassare";
+                sottotit.textContent = inGruppoPag ? `Totale gruppo ${membriGruppo(tavoloSelezionatoId).map(nomeTavolo).join(" + ")} • Unico conto` : "Totale da incassare";
                 infoRim.classList.add("hidden");
             }
         }
 
         function stampaPreContoSeparato() {
             if (!tavoloSelezionatoId) return;
-            const tav = getTavolo(tavoloSelezionatoId);
+            const tav = tavVirtualeChiusura(tavoloSelezionatoId);
             const { pagate } = righeSelezionateContoSeparato(tav);
             if (pagate.length === 0) {
                 alert("Seleziona almeno un prodotto da stampare.");
@@ -2671,33 +2948,36 @@
                 return;
             }
             if (modoPagamento === "separato" && tavoloSelezionatoId) {
-                const tav = getTavolo(tavoloSelezionatoId);
+                const tav = tavVirtualeChiusura(tavoloSelezionatoId);
                 const { pagate } = righeSelezionateContoSeparato(tav);
                 if (pagate.length === 0) {
                     alert("Seleziona almeno un prodotto da incassare.");
                     return;
                 }
             }
+            if (chiusuraInCorso) return; chiusuraInCorso = true;
             document.getElementById("modal-pagamento").classList.add("hidden");
             metodoPagamentoScelto = metodo;
-            eseguiChiusuraConto();
-            metodoPagamentoScelto = null;
+            try { eseguiChiusuraConto(); } finally { metodoPagamentoScelto = null; chiusuraInCorso = false; }
         }
 
         function eseguiChiusuraConto() {
             if (!tavoloSelezionatoId) return;
             const idTavolo = tavoloSelezionatoId;
             const tav = getTavolo(idTavolo);
-            if (!tav || tav.ordini.length === 0) {
+            const snapshotPrimaChiusura = inGruppoBancone(idTavolo) ? membriGruppo(idTavolo).map(mm => ({ id: mm, tav: JSON.parse(JSON.stringify(getTavolo(mm))) })) : [{ id: idTavolo, tav: JSON.parse(JSON.stringify(tav)) }];
+            if (!tav || ordiniDaChiudere(idTavolo).length === 0) {
                 alert("Il tavolo non ha ordini da chiudere!");
                 return;
             }
 
             if (metodoPagamentoScelto) {
                 const isSeparato = modoPagamento === "separato";
+                const gruppoChiusura = inGruppoBancone(idTavolo);
+                const ordiniChiusura = gruppoChiusura ? ordiniGruppo(idTavolo) : tav.ordini;
                 const { pagate, rimanenti } = isSeparato
-                    ? righeSelezionateContoSeparato(tav)
-                    : { pagate: tav.ordini.slice(), rimanenti: [] };
+                    ? righeSelezionateContoSeparato({ ...tav, ordini: ordiniChiusura })
+                    : { pagate: ordiniChiusura.slice(), rimanenti: [] };
 
                 if (pagate.length === 0) return;
 
@@ -2718,13 +2998,17 @@
                 };
 
                 appData.storico.unshift(recordStorico);
+                if (rimanenti.length === 0) ultimoContoChiuso = { recordId: recordStorico.id, snapshot: snapshotPrimaChiusura };
                 if (isFirebaseInitialized && db) {
                     db.ref("barData/storico/" + recordStorico.id).set(recordStorico);
                 }
 
                 if (rimanenti.length > 0) {
-                    // Conto separato parziale: restano gli articoli non ancora pagati sul tavolo
-                    tav.ordini = rimanenti;
+                    if (gruppoChiusura) {
+                        const membri = membriGruppo(idTavolo);
+                        for (const m of membri) { const tm = getTavolo(m); tm.ordini = (m === membri[0]) ? rimanenti : []; if (m !== membri[0]) tm.stato = "occupato"; }
+                        salvaTavoliInsieme(membri);
+                    } else tav.ordini = rimanenti;
                     const ciSonoCucinaAttesa = rimanenti.some(o => isProdottoCucina(o) && o.inviatoCucina && !o.prontoCucina);
                     const ciSonoBarAttesa = rimanenti.some(o => isProdottoBar(o) && o.inviatoBar && !o.prontoBar);
                     if (!ciSonoCucinaAttesa && tav.statoCucina === "in_attesa") tav.statoCucina = null;
@@ -2745,9 +3029,14 @@
                     const anticipoPendente = slotDiPrenotazione(idTavolo);
                     const haAnticipo = Boolean(anticipoPendente && anticipoPendente.ordini.length > 0);
                     const prenRimasta = (tav.prenotazione && (haAnticipo || !(tav.prenotazione.arrivata || prenotazioneConsumata(tav.prenotazione, primoTs)))) ? tav.prenotazione : null;
-                    appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
-
-                    salvaTavoloSuCloud(idTavolo);
+                    if (gruppoChiusura) {
+                        const membri = membriGruppo(idTavolo);
+                        for (const m of membri) { const tm = getTavolo(m); const pr = (tm.prenotazione && (haAnticipo || !(tm.prenotazione.arrivata || prenotazioneConsumata(tm.prenotazione, primoTs)))) ? tm.prenotazione : null; appData.tavoli[keyTavolo(m)] = creaTavoloLibero(m, pr); }
+                        salvaTavoliInsieme(membri);
+                    } else {
+                        appData.tavoli[keyTavolo(idTavolo)] = creaTavoloLibero(idTavolo, prenRimasta);
+                        salvaTavoloSuCloud(idTavolo);
+                    }
                     controllaNuoviOrdiniInArrivo();
                     chiudiModalTavolo();
                     renderizzaTavoli();
@@ -2965,36 +3254,17 @@
 
         // Frecce ▲▼: sposta un ordine più su (più urgente) o più giù nella coda di cucina/bar
         function spostaOrdineReparto(reparto, id, dir) {
-            const isC = reparto === "cucina";
-            const lista = idsTavoli().map(i => getTavolo(i))
-                .filter(t => t && (isC ? t.statoCucina : t.statoBar) === "in_attesa" && t.ordini.length > 0)
-                .map(t => ({ t, p: (isC ? (t.prioCucina || t.tsInvioCucina) : (t.prioBar || t.tsInvioBar)) || 0 }))
-                .sort((a, b) => a.p - b.p);
+            const lista = listaAttesaReparto(reparto);
             const idx = lista.findIndex(x => x.t.id === Number(id));
-            const j = idx + dir;
-            if (idx < 0 || j < 0 || j >= lista.length) return;
-
-            // valori di priorità (strettamente crescenti), poi scambio le due posizioni
-            const valori = lista.map(x => x.p);
-            for (let k = 1; k < valori.length; k++) if (valori[k] <= valori[k - 1]) valori[k] = valori[k - 1] + 1;
-            const nuovo = lista.slice();
-            [nuovo[idx], nuovo[j]] = [nuovo[j], nuovo[idx]];
-            const daSalvare = [];
-            nuovo.forEach((x, k) => {
-                const attuale = isC ? x.t.prioCucina : x.t.prioBar;
-                if (attuale !== valori[k]) {
-                    if (isC) x.t.prioCucina = valori[k]; else x.t.prioBar = valori[k];
-                    daSalvare.push(x.t.id);
-                }
-            });
-            if (daSalvare.length) salvaTavoliInsieme(daSalvare);
-            renderizzaVistaCucina();
-            renderizzaVistaBar();
+            if (idx < 0) return;
+            spostaOrdineRepartoA(reparto, id, idx + dir);
         }
+
 
         setInterval(() => { renderizzaVistaCucina(); renderizzaVistaBar(); }, 30000);
 
         function apriVistaCucina() {
+            richiediWakeLockSilenzioso();
             renderizzaVistaCucina();
             const mod = document.getElementById("modal-vista-cucina");
             if (mod) {
@@ -3042,7 +3312,7 @@
                                     ${tav.oraInvioCucina ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioCucina}</span>${badgeAttesa(tav.tsInvioCucina)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù"><i class="fa-solid fa-arrow-down"></i></button>
+                                    <button type="button" onclick="spostaOrdineRepartoA('cucina', ${tav.id}, 0)" class="h-9 px-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 border border-amber-400 rounded-lg flex items-center justify-center gap-1 transition font-black text-[11px]" title="Porta subito al 1° posto, senza spostare un posto alla volta"><i class="fa-solid fa-angles-up"></i>PRIMO</button><button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su di un posto"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('cucina', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù di un posto"><i class="fa-solid fa-arrow-down"></i></button><button type="button" onclick="apriSpostaPriorita('cucina', ${tav.id})" class="h-9 px-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center gap-1 transition font-bold text-[11px]" title="Scegli la posizione esatta: 2°, 3°, 4°..."><i class="fa-solid fa-list-ol"></i>POSIZ.</button>
                                     <span class="text-xs bg-slate-800 text-slate-200 font-bold px-2 py-1 rounded-lg border border-slate-700">${filtrati.length} pz</span>
                                     <span class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-lg border border-slate-700">${esc(tav.operatore || "--")}</span>
                                     <button type="button" onclick="stampaTicketReparto(${tav.id}, 'CUCINA')" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 rounded-lg flex items-center justify-center transition active:scale-95" title="Stampa Ticket Cucina">
@@ -3194,14 +3464,14 @@
 
             const totale = [...mappa.values()].reduce((a, e) => a + e.qta, 0);
             const chips = [...mappa.entries()].map(([c, e]) => `
-                <div class="flex items-center gap-1 bg-slate-950 border border-${colore}-500/50 rounded-xl pl-3 pr-1 py-1">
-                    <span class="font-black text-${colore}-400 text-lg md:text-2xl">${e.qta}×</span>
-                    <span class="font-bold text-slate-100 text-sm md:text-xl">${esc(e.nome)}${e.note ? ` <span class="text-xs text-amber-300">(${e.note} con nota)</span>` : ""}</span>
+                <div class="flex items-center gap-2 w-full justify-between bg-slate-950 border border-${colore}-500/50 rounded-xl px-3 py-3">
+                    <span class="flex items-center gap-2 min-w-0"><span class="font-black text-${colore}-400 text-xl md:text-3xl shrink-0">${e.qta}×</span>
+                    <span class="font-bold text-slate-100 text-base md:text-2xl leading-tight">${esc(e.nome)}${e.note ? ` <span class="text-xs text-amber-300">(${e.note} con nota)</span>` : ""}</span></span>
                     <button type="button" onclick="segnaFattoRiepilogo('${reparto}', decodeURIComponent('${encodeURIComponent(c)}'), 1)" class="ml-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-lg px-3 py-2 text-xs md:text-base active:scale-95 transition" title="Segna 1 come fatto">FATTO</button>
                     ${e.qta > 1 ? `<button type="button" onclick="segnaFattoRiepilogo('${reparto}', decodeURIComponent('${encodeURIComponent(c)}'), ${e.qta})" class="bg-emerald-800 hover:bg-emerald-700 text-white font-black rounded-lg px-2 py-2 text-xs md:text-base active:scale-95 transition" title="Segna tutti come fatti">TUTTI</button>` : ""}
                 </div>`).join("");
 
-            box.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Da preparare ora · ${totale} pezzi</div><div class="flex flex-wrap gap-2">${chips}</div>`;
+            box.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Da preparare ora · ${totale} pezzi</div><div class="flex flex-col gap-2">${chips}</div>`;
             box.classList.remove("hidden");
         }
 
@@ -3284,6 +3554,7 @@
         }
 
         function apriVistaBar() {
+            richiediWakeLockSilenzioso();
             renderizzaVistaBar();
             const mod = document.getElementById("modal-vista-bar");
             if (mod) {
@@ -3331,7 +3602,7 @@
                                     ${tav.oraInvioBar ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioBar}</span>${badgeAttesa(tav.tsInvioBar)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù"><i class="fa-solid fa-arrow-down"></i></button>
+                                    <button type="button" onclick="spostaOrdineRepartoA('bar', ${tav.id}, 0)" class="h-9 px-2 bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 border border-sky-400 rounded-lg flex items-center justify-center gap-1 transition font-black text-[11px]" title="Porta subito al 1° posto, senza spostare un posto alla volta"><i class="fa-solid fa-angles-up"></i>PRIMO</button><button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, -1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più su di un posto"><i class="fa-solid fa-arrow-up"></i></button><button type="button" onclick="spostaOrdineReparto('bar', ${tav.id}, 1)" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center transition" title="Sposta più giù di un posto"><i class="fa-solid fa-arrow-down"></i></button><button type="button" onclick="apriSpostaPriorita('bar', ${tav.id})" class="h-9 px-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 rounded-lg flex items-center justify-center gap-1 transition font-bold text-[11px]" title="Scegli la posizione esatta: 2°, 3°, 4°..."><i class="fa-solid fa-list-ol"></i>POSIZ.</button>
                                     <span class="text-xs bg-slate-800 text-slate-200 font-bold px-2 py-1 rounded-lg border border-slate-700">${filtrati.length} pz</span>
                                     <span class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-lg border border-slate-700">${esc(tav.operatore || "--")}</span>
                                     <button type="button" onclick="stampaTicketReparto(${tav.id}, 'BAR')" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 rounded-lg flex items-center justify-center transition active:scale-95" title="Stampa Ticket Bar">
@@ -3408,7 +3679,7 @@
         function apriModalSpostaTavolo() {
             if (!tavoloSelezionatoId) return;
             const srcId = Number(tavoloSelezionatoId);
-            if (srcId > 1000) return;
+            if (srcId > 1000 && !isBancone(srcId)) return;
             const tavSrc = getTavolo(srcId);
             if (!tavSrc || tavSrc.ordini.length === 0) {
                 alert("Non c'è alcun ordine da spostare su questo tavolo.");
@@ -3437,6 +3708,24 @@
                 `;
                 lista.appendChild(btn);
             }
+            for (let destId = 3001; destId <= 3000 + NUM_BANCONE; destId++) {
+                if (destId === srcId || !appData.banconeAttivo) continue;
+                const tavDest = getTavolo(destId);
+                const occupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = occupato
+                    ? "p-3 rounded-2xl border text-left transition active:scale-95 bg-rose-600/15 border-rose-500/50 hover:border-rose-400"
+                    : "p-3 rounded-2xl border text-left transition active:scale-95 bg-emerald-600/15 border-emerald-500/60 hover:bg-emerald-600/25";
+                btn.onclick = () => eseguiSpostaTavolo(srcId, destId);
+                btn.innerHTML = `
+                    <div class="font-black text-sm ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(destId)}</div>
+                    <div class="text-[11px] ${occupato ? "text-rose-200/80" : "text-emerald-200/80"} mt-0.5">
+                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}
+                    </div>
+                `;
+                lista.appendChild(btn);
+            }
 
             document.getElementById("modal-sposta-tavolo").classList.remove("hidden");
         }
@@ -3451,11 +3740,22 @@
             if (!tavSrc || tavSrc.ordini.length === 0) return;
 
             const destOccupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
-            if (destOccupato) {
-                const ok = confirm(`Il Tavolo ${destId} è già occupato (€ ${sommaEuro(tavDest.ordini).toFixed(2)}).
-
-Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
+            const nomeSrc = (tavSrc.nomeCliente || "").trim();
+            if (destOccupato && isBancone(srcId) && isBancone(destId)) {
+                const membri = [...new Set([...gruppoDi(srcId), ...gruppoDi(destId)])].sort((a,b)=>a-b);
+                const ok = confirm(`UNIRE ${membri.map(nomeTavolo).join(" + ")} in UN unico conto?\n\nTutti i posti restano ROSSI / occupati (es. ${membri.map(m=>m-3000).join(" + ")}).\nChiudere il conto chiude tutto il gruppo.\nPer tornare indietro usa "Separa" dentro un posto.`);
                 if (!ok) return;
+                impostaGruppoBancone(membri);
+                chiudiModalSpostaTavolo(); controllaNuoviOrdiniInArrivo(); apriModalTavolo(destId);
+                renderizzaTavoli(); renderizzaVistaCucina(); renderizzaVistaBar(); aggiornaBadgeRepartiHeader();
+                mostraNotificaBanner(`POSTI ${membri.map(m=>m-3000).join("+")} UNITI IN UN UNICO CONTO!`);
+                return;
+            }
+            if (inGruppoBancone(srcId)) { const resto = gruppoDi(srcId).filter(m => m !== srcId); getTavolo(srcId).gruppoBancone = null; if (resto.length > 1) impostaGruppoBancone(resto, false); else if (resto.length === 1) getTavolo(resto[0]).gruppoBancone = null; }
+            if (destOccupato) {
+                const ok = confirm(`Il ${nomeTavolo(destId)} è già occupato (€ ${sommaEuro(tavDest.ordini).toFixed(2)}).\n\nVuoi UNIRE l'ordine di ${nomeTavolo(srcId)}${nomeSrc ? " (" + nomeSrc + ")" : ""} a ${nomeTavolo(destId)}?\nSe confermi, gli articoli si sommano in UN unico conto su ${nomeTavolo(destId)}.`);
+                if (!ok) return;
+                if (!tavDest.nomeCliente && nomeSrc) tavDest.nomeCliente = nomeSrc;
 
                 tavDest.ordini = tavDest.ordini.concat(JSON.parse(JSON.stringify(tavSrc.ordini)));
                 if (tavSrc.notaOrdine) {
@@ -3490,7 +3790,7 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
                     id: Number(destId),
                     prenotazione: prenDest,
                     tavoloRif: null,
-                    nomeCliente: "",
+                    nomeCliente: nomeSrc,
                     stato: "occupato",
                     ordini: ordiniCopia,
                     statoCucina: tavSrc.statoCucina || null,
@@ -3522,7 +3822,7 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
             renderizzaVistaCucina();
             renderizzaVistaBar();
             aggiornaBadgeRepartiHeader();
-            mostraNotificaBanner(`ORDINE SPOSTATO DA TAVOLO ${srcId} A TAVOLO ${destId}!`);
+            mostraNotificaBanner(destOccupato ? `ORDINI UNITI SU ${nomeTavolo(destId).toUpperCase()}!` : `ORDINE SPOSTATO DA ${nomeTavolo(srcId).toUpperCase()} A ${nomeTavolo(destId).toUpperCase()}!`);
         }
 
         function apriDettaglioTavoloCorrente() {
@@ -3729,13 +4029,20 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
         }
 
         function svuotaStorico() {
-            if (prompt("Password amministratore per svuotare lo storico:") !== appData.adminPassword) { alert("Password errata."); return; }
-            if (confirm("Vuoi cancellare tutto lo storico dei tavoli chiusi?")) {
-                appData.storico = [];
-                if (isFirebaseInitialized && db) db.ref("barData/storico").remove();
-                salvaDati();
-                renderizzaStorico();
-            }
+            const n = (appData.storico || []).length;
+            if (n === 0) { alert("Lo storico è già vuoto."); return; }
+            const totale = (appData.storico || []).reduce((s, r) => s + Number(r.totale || 0), 0);
+            const prima = appData.storico[appData.storico.length - 1];
+            const ultima = appData.storico[0];
+            if (prompt(`Password amministratore per svuotare lo storico:\n\nStai per cancellare ${n} vendite per un totale di € ${totale.toFixed(2)}`) !== appData.adminPassword) { alert("Password errata."); return; }
+            if (!confirm(`1° CONFERMA - Cancellare tutto lo storico?\n\n${n} vendite • Totale € ${totale.toFixed(2)}\nDalla chiusura: ${prima ? prima.oraChiusura : "--"}\nAll'ultima: ${ultima ? ultima.oraChiusura : "--"}\n\nPrima di cancellare scarico in automatico il CSV, così resta una copia.`)) return;
+            try { esportaStoricoCSV(); } catch(e) {}
+            if (!confirm(`2° CONFERMA - ULTIMA OCCASIONE\n\nSe premi OK, ${n} vendite (€ ${totale.toFixed(2)}) spariscono per sempre.\nIl CSV è stato appena scaricato: controlla che ci sia nei Download.\n\nSei DAVVERO sicuro?`)) return;
+            appData.storico = [];
+            if (isFirebaseInitialized && db) db.ref("barData/storico").remove();
+            salvaDati();
+            renderizzaStorico();
+            mostraNotificaBanner(`STORICO SVUOTATO: ${n} VENDITE (€ ${totale.toFixed(2)}) CANCELLATE`);
         }
 
         // =========================================================================
@@ -3864,6 +4171,7 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
                 renderizzaAdminNotePredefinite();
                 renderizzaAdminCategorieMenu();
                 document.getElementById("admin-pin-input").value = appData.pinCorretto;
+                const cbBancone = document.getElementById("admin-bancone-attivo"); if (cbBancone) cbBancone.checked = Boolean(appData.banconeAttivo);
                 document.getElementById("admin-password-input").value = appData.adminPassword;
                 document.getElementById("modal-gestione-menu").classList.remove("hidden");
             } else if (pw !== null) {
@@ -3969,6 +4277,7 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
         }
 
         function renderizzaAdminCategorieMenu() {
+            aggiornaAvvisoSenzaReparto();
             const container = document.getElementById("lista-admin-categorie");
             container.innerHTML = "";
 
@@ -3983,6 +4292,7 @@ Vuoi UNIRE l'ordine di Tavolo ${srcId} a Tavolo ${destId}?`);
                             <div class="flex items-center gap-2 min-w-0">
                                 <span class="font-semibold ${isEsaurito ? "text-slate-500 line-through" : "text-slate-200"} truncate">${esc(prod.nome)}</span>
                                 <span class="${isEsaurito ? "text-slate-500" : "text-amber-400"} font-bold shrink-0">€ ${Number(prod.prezzo).toFixed(2)}</span>
+                                ${(!cat.inCucina && !cat.inBar) ? '<span class="bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0">⚠ Senza reparto</span>' : ""}
                                 ${isEsaurito ? '<span class="bg-slate-800 text-slate-400 border border-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0">Esaurito</span>' : ""}
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
