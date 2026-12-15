@@ -1,27 +1,17 @@
 // ============================================================
-// CONFIGURAZIONE FIREBASE - incolla qui i dati del tuo progetto
-// Console Firebase > Impostazioni progetto (ingranaggio) > Le tue app > App web > "Configurazione SDK"
-// Sostituisci "null" con l'oggetto, ad esempio:
-//
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyAlKC1QQciZt9l6aCxC8O87xaq-gsllR90",
-  authDomain: "mercati-75580.firebaseapp.com",
-  projectId: "mercati-75580",
-  storageBucket: "mercati-75580.firebasestorage.app",
-  messagingSenderId: "239280088487",
-  appId: "1:239280088487:web:2e207ef7be0d18a17e0282"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-// };
-//
-// Finché resta "null" le due app funzionano in modalità locale (solo prove).
+// CONFIGURAZIONE FIREBASE - BAR - PROGETTO: caffe-museo
+// Progetto Caffe Museo - NON usare con il progetto mercati.
+// Questa configurazione e' la stessa gia' dentro index.html del bar.
+// L'apiKey delle app web Firebase non e' un segreto: la vera
+// protezione sono le Rules del Realtime Database (solo UID autorizzato).
 // ============================================================
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDpwxMfEUp9UmrFZf7uqlG_d_LHRwxNOq0",
+  authDomain: "caffe-museo.firebaseapp.com",
+  databaseURL: "https://caffe-museo-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "caffe-museo",
+  storageBucket: "caffe-museo.firebasestorage.app",
+  messagingSenderId: "213647822646",
+  appId: "1:213647822646:web:cb253e92315731d5d62d97",
+  measurementId: "G-JQWE5M8PBM"
+};

@@ -743,12 +743,18 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <!-- CONFIGURAZIONE FIREBASE ESTERNA DEL BAR (progetto caffe-museo).
+         Se il file manca o e' quello sbagliato, il bar usa la copia di
+         sicurezza scritta qui sotto e continua a funzionare. -->
+    <script src="firebase-config.js"></script>
 
     <script>
         // =========================================================================
         // CONFIGURAZIONE FIREBASE CAFFÈ MUSEO
         // =========================================================================
-        const firebaseConfig = {
+        // Configurazione di riserva: identica a firebase-config.js del bar.
+        // Serve solo se il file esterno non si carica.
+        const firebaseConfigFallback = {
             apiKey: "AIzaSyDpwxMfEUp9UmrFZf7uqlG_d_LHRwxNOq0",
             authDomain: "caffe-museo.firebaseapp.com",
             databaseURL: "https://caffe-museo-default-rtdb.europe-west1.firebasedatabase.app",
@@ -758,6 +764,16 @@
             appId: "1:213647822646:web:cb253e92315731d5d62d97",
             measurementId: "G-JQWE5M8PBM"
         };
+        // Usa la configurazione esterna SOLO se e' davvero del bar
+        // (progetto caffe-museo). Cosi' se per sbaglio finisce nella
+        // cartella il firebase-config.js del mercato, il bar lo ignora
+        // e non si collega al progetto sbagliato.
+        const firebaseConfigEsterna = (typeof window !== "undefined") ? window.FIREBASE_CONFIG : null;
+        const configurazioneEsternaValida = !!(firebaseConfigEsterna
+            && firebaseConfigEsterna.projectId === "caffe-museo"
+            && firebaseConfigEsterna.databaseURL
+            && firebaseConfigEsterna.apiKey);
+        const firebaseConfig = configurazioneEsternaValida ? firebaseConfigEsterna : firebaseConfigFallback;
 
         let db = null;
         let firebaseDisponibile = false;
@@ -841,7 +857,8 @@
         let primoCaricamentoCompletato = false;
 
         const NUM_ASPORTO = 10;
-        const NUM_PRENOTATI = 10; // ordini anticipati di prenotazioni (id 2001..2010)
+        // Slot ordini anticipati: tanti quanti i tavoli attivi (max 100). Se aumenti i tavoli per il plateatico, aumentano in automatico anche gli anticipati.
+        function NUM_PRENOTATI() { return Math.max(1, Math.min(100, parseInt(appData.totalTavoli, 10) || 8)); }
 
         // ---- Bozze (righe non ancora inviate) e coda di sincronizzazione ----
         function bozzaValida(o) {
@@ -861,7 +878,7 @@
             const a = [];
             for (let i = 1; i <= appData.totalTavoli; i++) a.push(i);
             for (let i = 1; i <= NUM_ASPORTO; i++) a.push(1000 + i);
-            for (let i = 1; i <= NUM_PRENOTATI; i++) a.push(2000 + i);
+            for (let i = 1; i <= NUM_PRENOTATI(); i++) a.push(2000 + i);
             return a;
         }
 
@@ -909,6 +926,18 @@
             renderizzaVistaBar();
         }
 
+        function modificaNomeClienteTavolo() {
+            if (!tavoloSelezionatoId) return;
+            const n = Number(tavoloSelezionatoId);
+            if (n > 1000) return;
+            const tav = getTavolo(n);
+            const nuovo = prompt(`Nome per ${nomeTavolo(n)} (es. Giulia):`, tav.nomeCliente || "");
+            if (nuovo === null) return;
+            tav.nomeCliente = nuovo.trim().slice(0, 40);
+            aggiornaTitoloModalTavolo();
+            salvaTavoloSuCloud(n);
+            renderizzaTavoli(); renderizzaVistaCucina(); renderizzaVistaBar();
+        }
         function keyTavolo(id) {
             return `tavolo_${id}`;
         }
@@ -969,11 +998,11 @@
             return { nome, ora, persone: Number(p.persone) || null, creata: Number(p.creata) || Date.now(), slot: Number(p.slot) || null, arrivata: Boolean(p.arrivata) };
         }
 
-        function creaTavoloLibero(id, prenotazione, tavoloRif) {
+        function creaTavoloLibero(id, prenotazione, tavoloRif, nomeClienteDaMantenere) {
             return {
                 prenotazione: normalizzaPrenotazione(prenotazione),
                 tavoloRif: Number(tavoloRif) || null,
-                nomeCliente: "",
+                nomeCliente: String(nomeClienteDaMantenere || "").trim().slice(0, 40),
                 id: Number(id),
                 stato: "libero",
                 ordini: [],
@@ -998,7 +1027,7 @@
                 id: Number(id),
                 prenotazione: normalizzaPrenotazione(raw.prenotazione),
                 tavoloRif: Number(raw.tavoloRif) || null,
-                nomeCliente: isOccupato ? String(raw.nomeCliente || "").trim().slice(0, 40) : "",
+                nomeCliente: String(raw.nomeCliente || "").trim().slice(0, 40), // nome tavolo: resta anche senza ordini, si azzera solo a conto chiuso
                 stato: isOccupato ? "occupato" : "libero",
                 ordini: ordiniArr,
                 statoCucina: isOccupato && ["in_attesa", "pronto"].includes(raw.statoCucina) ? raw.statoCucina : null,
@@ -1747,7 +1776,7 @@
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
-                        <span class="font-bold text-base whitespace-nowrap ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>
+                        <span class="font-bold text-base whitespace-nowrap ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}${tav.nomeCliente ? ` <span class="text-amber-300">• ${esc(tav.nomeCliente)}</span>` : ""}</span>
                         <div class="flex items-center gap-1 flex-wrap justify-end">${badgesHTML}</div>
                     </div>
                     <div class="my-0.5">
@@ -1808,7 +1837,7 @@
         function ripristinaPrenotazioniDaSlot() {
             if (isApplyingRemote) return;
             const daSalvare = [];
-            for (let i = 1; i <= NUM_PRENOTATI; i++) {
+            for (let i = 1; i <= NUM_PRENOTATI(); i++) {
                 const sl = getTavolo(2000 + i);
                 if (!sl.tavoloRif || sl.ordini.length === 0 || !sl.prenotazione) continue;
                 const t = getTavolo(sl.tavoloRif);
@@ -1936,7 +1965,7 @@
             let sl = slotDiPrenotazione(id);
             if (!sl) {
                 let libero = 0;
-                for (let i = 1; i <= NUM_PRENOTATI; i++) {
+                for (let i = 1; i <= NUM_PRENOTATI(); i++) {
                     const t = getTavolo(2000 + i);
                     if (t.ordini.length === 0 && !t.tavoloRif) { libero = 2000 + i; break; }
                 }
@@ -2126,7 +2155,7 @@
                 if (tav.ordini.some(o => o.bozza)) {
                     if (!confirm("Ci sono articoli non inviati: chiudendo la scheda verranno eliminati. Chiudere senza inviare?")) return;
                     tav.ordini = tav.ordini.filter(o => !o.bozza);
-                    if (tav.ordini.length === 0) appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif);
+                    if (tav.ordini.length === 0) appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif, tav.nomeCliente);
                 }
             }
             tavoloSelezionatoId = null;
@@ -2172,8 +2201,10 @@
             const btnCl = document.getElementById("btn-nome-cliente-asporto");
             const txtCl = document.getElementById("txt-nome-cliente-asporto");
             if (btnCl && txtCl) {
-                btnCl.classList.toggle("hidden", !isAsp);
-                txtCl.textContent = tav.nomeCliente ? tav.nomeCliente : "+ Cliente";
+                const mostraNome = isAsp || n <= 1000;
+                btnCl.classList.toggle("hidden", !mostraNome);
+                txtCl.textContent = tav.nomeCliente ? tav.nomeCliente : "+ Nome";
+                btnCl.onclick = () => { if (isAsp) modificaNomeClienteAsporto(); else modificaNomeClienteTavolo(); };
             }
             document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione
                 ? `${nomeTavolo(tavoloSelezionatoId)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}`
@@ -2413,7 +2444,7 @@
             if (riga && (riga.inviatoCucina || riga.inviatoBar) && !confirm("Questa riga è già stata inviata a cucina/bar. Rimuoverla comunque?")) return;
             tav.ordini.splice(index, 1);
             if (tav.ordini.length === 0) {
-                appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif);
+                appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, tav.prenotazione, tav.tavoloRif, tav.nomeCliente);
             }
             salvaTavoloSuCloud(tavoloSelezionatoId);
             renderizzaListaOrdiniTavolo();
