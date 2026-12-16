@@ -4744,6 +4744,11 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     try{
       var q = new URLSearchParams(location.search);
       var enc = q.get('import');
+      if(enc){
+        try{ sessionStorage.setItem('cm_import_sito', enc); }catch(e){}
+      } else {
+        try{ enc = sessionStorage.getItem('cm_import_sito'); }catch(e){ enc = null; }
+      }
       if(!enc) return null;
       var b64 = enc.replace(/-/g,'+').replace(/_/g,'/');
       while(b64.length % 4) b64 += '=';
@@ -4814,6 +4819,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
   };
   window.chiudiImportSito = function(){
     document.getElementById('modal-import-sito').classList.add('hidden');
+    try{ sessionStorage.removeItem('cm_import_sito'); }catch(e){}
     try{ history.replaceState(null,'', location.pathname); }catch(e){}
   };
   window.confermaImportSito = function(){
@@ -4832,7 +4838,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'sito-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: prezzo, nota:'', inCucina: !bar, inBar: bar, bozza:true, inviatoCucina:false, inviatoBar:false });
       }
     });
-    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
+    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = appData.operatoreCorrente; tav.operatore = (typeof appData !== 'undefined' ? appData.operatoreCorrente : tav.operatore); }catch(e){} }
     tav.nomeCliente = String(datiImport.nome||'').slice(0,40);
     tav.persone = Number(datiImport.persone) || null;
     var nota = 'SITO • Arrivo ' + (datiImport.ora||'') + (tipoImport==='locale' && datiImport.persone ? (' • ' + datiImport.persone + ' persone') : (tipoImport==='asporto' ? ' • ASPORTO' : '')) + (datiImport.note ? (' • ' + datiImport.note) : '');
@@ -4841,6 +4847,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     tavoloSelezionatoId = tavoloImportSel;
     try{ salvaTavoloSuCloud(tavoloImportSel); }catch(e){}
     document.getElementById('modal-import-sito').classList.add('hidden');
+    try{ sessionStorage.removeItem('cm_import_sito'); }catch(e){}
     try{ history.replaceState(null,'', location.pathname); }catch(e){}
     if(typeof inviaOrdineAutomatico==='function') inviaOrdineAutomatico();
     var msg = 'Ordine da sito importato su ' + (tipoImport==='asporto' ? ('Asporto '+(tavoloImportSel-1000)) : ('Tavolo '+tavoloImportSel)) + ' e inviato a cucina/bar.';
@@ -4853,7 +4860,9 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     var lock = document.getElementById('modal-lock');
     var lockAperto = lock && (lock.classList.contains('hidden') || lock.style.display==='none');
     if(!lockAperto) return;
-    if(!window.appData || !window.appData.menu) return;
+    var _ad = null;
+    try{ _ad = (typeof appData !== 'undefined') ? appData : (typeof window.appData !== 'undefined' ? window.appData : null); }catch(e){ _ad = null; }
+    if(!_ad || !_ad.menu) return;
     mostrato = true;
     tipoImport = datiImport.tipo === 'asporto' ? 'asporto' : 'locale';
     var totale = datiImport.piatti.reduce(function(a,r){return a + parsePrezzo(r.prezzo);},0);
@@ -4873,7 +4882,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     document.getElementById('modal-import-sito').classList.remove('hidden');
   }
   datiImport = leggiImport();
-  if(datiImport) setInterval(mostraImport, 800);
+  setInterval(function(){ if(!datiImport){ datiImport = leggiImport(); } mostraImport(); }, 800);
 })();
 </script>
 
