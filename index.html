@@ -254,29 +254,28 @@
     <!-- ========================================== -->
     <div id="modal-tavolo" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="w-full h-[94dvh] sm:h-auto sm:max-w-5xl bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl flex flex-col modal-max-height shadow-2xl overflow-hidden">
-            <!-- Header Modale Tavolo -->
-            <div class="px-4 py-2.5 bg-slate-800 border-b border-slate-700 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <span id="modal-tavolo-titolo" class="text-base sm:text-lg font-bold text-amber-400">Tavolo 1</span>
-                    <button type="button" id="btn-nome-cliente-asporto" onclick="modificaNomeClienteAsporto()" class="hidden text-[11px] sm:text-xs bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Imposta o modifica nome cliente">
+            <!-- Header Modale Tavolo - 2 righe, X separata -->
+            <div class="px-3 py-2.5 bg-slate-800 border-b border-slate-700 shrink-0">
+                <div class="flex items-center gap-2">
+                    <span id="modal-tavolo-titolo" class="text-base sm:text-lg font-bold text-amber-400 flex-1 min-w-0 truncate">Tavolo 1</span>
+                    <button type="button" id="btn-nome-cliente-asporto" onclick="modificaNomeClienteAsporto()" class="hidden text-[12px] sm:text-xs bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition" title="Imposta o modifica nome cliente">
                         <i class="fa-solid fa-user"></i> <span id="txt-nome-cliente-asporto">Cliente</span>
                     </button>
-                    <span id="modal-tavolo-operatore" class="text-[11px] sm:text-xs bg-slate-900 text-slate-400 border border-slate-700 px-2 py-0.5 rounded-lg">Op: --</span>
-                    <button type="button" onclick="apriDettaglioTavoloCorrente()" class="text-[11px] sm:text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-0.5 rounded-lg flex items-center gap-1 transition">
+                    <button type="button" onclick="chiudiModalTavolo()" aria-label="Chiudi" class="w-11 h-11 min-w-[44px] bg-slate-700 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-lg transition ml-1">✕</button>
+                </div>
+                <div class="flex items-center gap-2 mt-2">
+                    <span id="modal-tavolo-operatore" class="text-[11px] sm:text-xs bg-slate-900 text-slate-400 border border-slate-700 px-2.5 py-2 rounded-lg flex-1 text-center">Op: --</span>
+                    <button type="button" onclick="apriDettaglioTavoloCorrente()" class="text-[12px] sm:text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-lg flex items-center justify-center gap-1.5 transition flex-1">
                         <i class="fa-solid fa-circle-info text-amber-400"></i> Dettaglio
                     </button>
-                    <button type="button" id="btn-sposta-tavolo" onclick="apriModalSpostaTavolo()" class="hidden text-[11px] sm:text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Sposta ordine su un altro tavolo">
+                    <button type="button" id="btn-sposta-tavolo" onclick="apriModalSpostaTavolo()" class="hidden text-[12px] sm:text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-3 py-2 rounded-lg text-center transition flex-1" title="Sposta ordine su un altro tavolo">
                         <i class="fa-solid fa-right-left"></i> <span id="txt-btn-sposta-tavolo">Sposta</span>
                     </button>
-                    <button type="button" id="btn-separa-gruppo" onclick="separaDalGruppo()" class="hidden text-[11px] sm:text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 transition" title="Separa questo posto dal gruppo unito">
+                    <button type="button" id="btn-separa-gruppo" onclick="separaDalGruppo()" class="hidden text-[12px] sm:text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 px-3 py-2 rounded-lg text-center transition flex-1" title="Separa questo posto dal gruppo unito">
                         <i class="fa-solid fa-scissors"></i> Separa
                     </button>
                 </div>
-                <button type="button" onclick="chiudiModalTavolo()" class="w-8 h-8 bg-slate-700/50 hover:bg-slate-700 text-slate-300 rounded-full flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
             </div>
-
             <!-- Barra Switch Mobile (Menu Prodotti vs Ordine Inserito a tutta altezza) -->
             <div class="md:hidden grid grid-cols-2 gap-2 p-2 bg-slate-950 border-b border-slate-800 shrink-0">
                 <button type="button" id="tab-mobile-menu" onclick="impostaSchedaMobileTavolo('menu')" class="py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wide flex items-center justify-center gap-2 transition bg-amber-500 text-slate-950 shadow">
@@ -2045,11 +2044,34 @@
                 card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md overflow-hidden min-w-0 ${statoStile}`;
                 card.onclick = () => clickTavolo(i);
 
+                // --- Info SITO / prenotazione da mostrare sulla card ---
+                // L'ordine da sito salva nome/ora/persone in tav.notaOrdine ("SITO • Arrivo 13:30 • 3 persone • ...")
+                // La card prima non la mostrava: la estraiamo qui e la rendiamo visibile.
+                let sitoRiga = "";
+                let sitoBadge = "";
+                try{
+                  const notaSito = String(tav.notaOrdine || "");
+                  if(notaSito.indexOf("SITO") >= 0){
+                    sitoBadge = `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full">📲 SITO</span>`;
+                    const mOra = notaSito.match(/Arrivo\s*([0-9]{1,2}:[0-9]{2})/);
+                    const mPers = notaSito.match(/([0-9]+)\s*persone/);
+                    const parti = [];
+                    if(tav.nomeCliente) parti.push("👤 " + esc(tav.nomeCliente));
+                    if(mOra) parti.push("🕐 " + mOra[1]);
+                    if(mPers) parti.push("👥 " + mPers[1] + " pers.");
+                    if(parti.length) sitoRiga = `<div class="text-[12px] font-bold text-amber-200 leading-snug">${parti.join(" • ")}</div>`;
+                  } else if(tav.prenotazione){
+                    const pr2 = tav.prenotazione;
+                    sitoRiga = `<div class="text-[12px] font-bold text-amber-200 leading-snug">👤 ${esc(pr2.nome || "")}${pr2.ora ? " • 🕐 " + esc(pr2.ora) : ""}${pr2.persone ? " • 👥 " + pr2.persone + " pers." : ""}</div>`;
+                  }
+                }catch(e){}
                 card.innerHTML = `
-                    <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
-                        <span class="min-w-0 flex-1"><span class="block font-bold text-base truncate ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>${tav.nomeCliente ? `<span class="block text-sm font-bold text-amber-300 truncate">• ${esc(tav.nomeCliente)}</span>` : ""}</span>
-                        <div class="flex items-center gap-1 flex-wrap justify-end">${badgesHTML}</div>
+                    <div class="mb-1">
+                        <span class="block font-bold text-base ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>
+                        ${tav.nomeCliente ? `<span class="block text-[13px] font-bold text-amber-300">👤 ${esc(tav.nomeCliente)}</span>` : ""}
+                        ${sitoRiga}
                     </div>
+                    <div class="flex items-center gap-1 flex-wrap mb-1">${sitoBadge}${badgesHTML}</div>
                     <div class="my-0.5">
                         <span class="text-xl font-black ${occupato ? "text-white" : "text-emerald-300/80"}">€ ${totaleTavolo.toFixed(2)}</span>
                     </div>
@@ -4697,7 +4719,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     try{
       var n = norm(nomeSito);
       var best = null, bestScore = 0;
-      (typeof appData !== 'undefined' && appData && appData.menu || []).forEach(function(cat){
+      (window.appData && window.appData.menu || []).forEach(function(cat){
         (cat.prodotti||[]).forEach(function(pr){
           var pn = norm(pr.nome);
           var score = 0;
@@ -4736,7 +4758,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         html += '<button type="button" onclick="importSitoScegliTavolo('+id+')" class="py-3 rounded-xl font-black text-sm '+(tavoloImportSel===id?'bg-emerald-500 text-slate-950 ring-2 ring-white': occ?'bg-red-900/60 text-slate-400 line-through':'bg-slate-800 text-slate-100')+'">Asp '+i+(occ?' • OCC':'')+'</button>';
       }
     } else {
-      var tot = 8; try{ tot = Number(appData.totalTavoli)||8; }catch(e){}
+      var tot = 8; try{ tot = Number(window.appData.totalTavoli)||8; }catch(e){}
       for(var n=1;n<=tot;n++){
         var tav2 = null; try{ tav2 = getTavolo(n); }catch(e){}
         var occ2 = tav2 && tav2.ordini && tav2.ordini.length>0;
@@ -4774,7 +4796,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'sito-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: prezzo, nota:'', inCucina: !bar, inBar: bar, bozza:true, inviatoCucina:false, inviatoBar:false });
       }
     });
-    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = appData.operatoreCorrente; tav.operatore = appData.operatoreCorrente; }catch(e){} }
+    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = window.appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
     tav.nomeCliente = String(datiImport.nome||'').slice(0,40);
     var nota = 'SITO • Arrivo ' + (datiImport.ora||'') + (tipoImport==='locale' && datiImport.persone ? (' • ' + datiImport.persone + ' persone') : (tipoImport==='asporto' ? ' • ASPORTO' : '')) + (datiImport.note ? (' • ' + datiImport.note) : '');
     tav.notaOrdine = nota.slice(0,120);
@@ -4792,9 +4814,9 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     if(mostrato || !datiImport) return;
     // Aspetta sblocco PIN + dati caricati
     var lock = document.getElementById('modal-lock');
-    var lockAperto = false; try{ if(!lock) lockAperto = true; else { var cs = getComputedStyle(lock); lockAperto = lock.classList.contains('hidden') || lock.style.display==='none' || cs.display==='none' || cs.visibility==='hidden'; } }catch(e){ lockAperto = lock && lock.classList.contains('hidden'); }
+    var lockAperto = lock && (lock.classList.contains('hidden') || lock.style.display==='none');
     if(!lockAperto) return;
-    if(typeof appData === 'undefined' || !appData || !appData.menu) return;
+    if(!window.appData || !window.appData.menu) return;
     mostrato = true;
     tipoImport = datiImport.tipo === 'asporto' ? 'asporto' : 'locale';
     var totale = datiImport.piatti.reduce(function(a,r){return a + parsePrezzo(r.prezzo);},0);
@@ -4814,7 +4836,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     document.getElementById('modal-import-sito').classList.remove('hidden');
   }
   datiImport = leggiImport();
-  if(datiImport){ window.__importSitoDati = datiImport; console.log('[IMPORT SITO] link letto, in attesa sblocco PIN', datiImport); setInterval(mostraImport, 800); }
+  if(datiImport) setInterval(mostraImport, 800);
 })();
 </script>
 
