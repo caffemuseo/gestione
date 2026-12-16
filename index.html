@@ -261,10 +261,11 @@
                     <button type="button" id="btn-nome-cliente-asporto" onclick="modificaNomeClienteAsporto()" class="hidden text-[12px] sm:text-xs bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition" title="Imposta o modifica nome cliente">
                         <i class="fa-solid fa-user"></i> <span id="txt-nome-cliente-asporto">Cliente</span>
                     </button>
-                    <button type="button" onclick="chiudiModalTavolo()" aria-label="Chiudi" class="w-11 h-11 min-w-[44px] bg-slate-700 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-lg transition ml-1">✕</button>
+                    <button type="button" onclick="chiudiModalTavolo()" aria-label="Chiudi" class="w-11 h-11 min-w-[44px] bg-slate-700 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-lg transition ml-1">X</button>
                 </div>
                 <div class="flex items-center gap-2 mt-2">
                     <span id="modal-tavolo-operatore" class="text-[11px] sm:text-xs bg-slate-900 text-slate-400 border border-slate-700 px-2.5 py-2 rounded-lg flex-1 text-center">Op: --</span>
+                    <button type="button" id="btn-persone-tavolo" onclick="modificaPersoneTavolo()" class="text-[12px] sm:text-xs bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-3 py-2 rounded-lg text-center transition flex-1" title="Quante persone sono al tavolo">Persone <span id="txt-persone-tavolo"></span></button>
                     <button type="button" onclick="apriDettaglioTavoloCorrente()" class="text-[12px] sm:text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-lg flex items-center justify-center gap-1.5 transition flex-1">
                         <i class="fa-solid fa-circle-info text-amber-400"></i> Dettaglio
                     </button>
@@ -361,6 +362,7 @@
                             <button type="button" onclick="chiudiModalTavolo()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-2 rounded-xl text-xs border border-slate-700 transition active:scale-95 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-arrow-left text-slate-400"></i> Chiudi Scheda
                             </button>
+                            <button type="button" onclick="eliminaOrdineTavolo()" class="bg-rose-600/80 hover:bg-rose-600 text-white font-bold py-2.5 px-2 rounded-xl text-xs transition active:scale-95 flex items-center justify-center gap-1.5 col-span-2">Elimina ordine / nome</button>
                             <button type="button" id="btn-chiudi-conto" onclick="chiudiConto()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-2 rounded-xl text-xs uppercase tracking-wide transition shadow-lg active:scale-95 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-check"></i> Pagato / Libera
                             </button>
@@ -1223,6 +1225,7 @@
                 prenotazione: normalizzaPrenotazione(prenotazione),
                 tavoloRif: Number(tavoloRif) || null,
                 nomeCliente: String(nomeClienteDaMantenere || "").trim().slice(0, 40),
+                persone: null,
                 gruppoBancone: null,
                 id: Number(id),
                 stato: "libero",
@@ -1249,6 +1252,7 @@
                 prenotazione: normalizzaPrenotazione(raw.prenotazione),
                 tavoloRif: Number(raw.tavoloRif) || null,
                 nomeCliente: String(raw.nomeCliente || "").trim().slice(0, 40),
+                persone: Number(raw.persone) || null,
                 gruppoBancone: (Array.isArray(raw.gruppoBancone) && raw.gruppoBancone.length > 1) ? [...new Set(raw.gruppoBancone.map(Number))].sort((a,b)=>a-b) : null,
                 stato: isOccupato ? "occupato" : "libero",
                 ordini: ordiniArr,
@@ -2044,34 +2048,28 @@
                 card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md overflow-hidden min-w-0 ${statoStile}`;
                 card.onclick = () => clickTavolo(i);
 
-                // --- Info SITO / prenotazione da mostrare sulla card ---
-                // L'ordine da sito salva nome/ora/persone in tav.notaOrdine ("SITO • Arrivo 13:30 • 3 persone • ...")
-                // La card prima non la mostrava: la estraiamo qui e la rendiamo visibile.
                 let sitoRiga = "";
                 let sitoBadge = "";
                 try{
                   const notaSito = String(tav.notaOrdine || "");
-                  if(notaSito.indexOf("SITO") >= 0){
-                    sitoBadge = `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full">📲 SITO</span>`;
-                    const mOra = notaSito.match(/Arrivo\s*([0-9]{1,2}:[0-9]{2})/);
-                    const mPers = notaSito.match(/([0-9]+)\s*persone/);
-                    const parti = [];
-                    if(tav.nomeCliente) parti.push("👤 " + esc(tav.nomeCliente));
-                    if(mOra) parti.push("🕐 " + mOra[1]);
-                    if(mPers) parti.push("👥 " + mPers[1] + " pers.");
-                    if(parti.length) sitoRiga = `<div class="text-[12px] font-bold text-amber-200 leading-snug">${parti.join(" • ")}</div>`;
-                  } else if(tav.prenotazione){
-                    const pr2 = tav.prenotazione;
-                    sitoRiga = `<div class="text-[12px] font-bold text-amber-200 leading-snug">👤 ${esc(pr2.nome || "")}${pr2.ora ? " • 🕐 " + esc(pr2.ora) : ""}${pr2.persone ? " • 👥 " + pr2.persone + " pers." : ""}</div>`;
+                  const partiCard = [];
+                  if (tav.nomeCliente) partiCard.push("Nome " + tav.nomeCliente);
+                  if (notaSito.indexOf("SITO") >= 0){
+                    sitoBadge = '<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full">SITO</span>';
+                    const dopoArrivo = notaSito.split("Arrivo")[1] || "";
+                    const oraCard = dopoArrivo.trim().slice(0,5);
+                    if (oraCard) partiCard.push("Ora " + oraCard);
                   }
+                  if (tav.persone) partiCard.push("Persone x " + tav.persone);
+                  else if (tav.prenotazione && tav.prenotazione.persone) partiCard.push("Persone x " + tav.prenotazione.persone);
+                  if (partiCard.length) sitoRiga = '<div class="text-[12px] font-bold text-amber-200 leading-snug">' + partiCard.join(" - ") + '</div>';
                 }catch(e){}
+                const cestinoNome = (tav.nomeCliente && !(tav.ordini||[]).length) ? ' <button type="button" onclick="event.stopPropagation(); eliminaNomeTavolo(' + i + ')" class="ml-1 bg-rose-600 text-white text-[11px] font-black px-1.5 py-0.5 rounded-lg" title="Togli il nome">X</button>' : "";
                 card.innerHTML = `
-                    <div class="mb-1">
-                        <span class="block font-bold text-base ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>
-                        ${tav.nomeCliente ? `<span class="block text-[13px] font-bold text-amber-300">👤 ${esc(tav.nomeCliente)}</span>` : ""}
-                        ${sitoRiga}
+                    <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
+                        <span class="min-w-0 flex-1"><span class="block font-bold text-base ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>${sitoRiga}${tav.nomeCliente ? `<span class="block text-sm font-bold text-amber-300">• ${esc(tav.nomeCliente)}${cestinoNome}</span>` : ""}</span>
+                        <div class="flex items-center gap-1 flex-wrap justify-end">${sitoBadge}${badgesHTML}</div>
                     </div>
-                    <div class="flex items-center gap-1 flex-wrap mb-1">${sitoBadge}${badgesHTML}</div>
                     <div class="my-0.5">
                         <span class="text-xl font-black ${occupato ? "text-white" : "text-emerald-300/80"}">€ ${totaleTavolo.toFixed(2)}</span>
                     </div>
@@ -2500,10 +2498,48 @@
                 txtCl.textContent = tav.nomeCliente ? tav.nomeCliente : "+ Nome";
                 btnCl.onclick = () => { if (isAsp) modificaNomeClienteAsporto(); else modificaNomeClienteTavolo(); };
             }
+            const _tp = document.getElementById("txt-persone-tavolo"); if (_tp) _tp.textContent = tav.persone ? "x " + tav.persone : "";
             if (inGruppoBancone(tavoloSelezionatoId)) document.getElementById("modal-tavolo-titolo").textContent = `${membriGruppo(tavoloSelezionatoId).map(nomeTavolo).join(" + ")} • UNICO CONTO € ${totaleGruppo(tavoloSelezionatoId).toFixed(2)} (chiudere il conto chiude tutto il gruppo)`;
             else document.getElementById("modal-tavolo-titolo").textContent = tav.prenotazione
                 ? `${nomeTavolo(tavoloSelezionatoId)} • 🔴 ${tav.prenotazione.nome}${tav.prenotazione.ora ? " " + tav.prenotazione.ora : ""}`
                 : `${nomeTavolo(tavoloSelezionatoId)}`;
+        }
+
+        function modificaPersoneTavolo() {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            const v = prompt("Quante persone sono al tavolo? (lascia vuoto per togliere)", tav.persone || "");
+            if (v === null) return;
+            const n = parseInt(String(v).trim(), 10);
+            tav.persone = (String(v).trim() === "" || isNaN(n) || n <= 0) ? null : Math.min(30, n);
+            salvaTavoloSuCloud(tavoloSelezionatoId);
+            aggiornaTitoloModalTavolo();
+            renderizzaTavoli();
+        }
+        function eliminaOrdineTavolo() {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            if (inGruppoBancone(tavoloSelezionatoId)) { alert("Questo posto e in un gruppo unito: separa prima il gruppo."); return; }
+            const haOrdini = (tav.ordini || []).length > 0;
+            const haNome = Boolean((tav.nomeCliente || "").trim());
+            if (!haOrdini && !haNome && !tav.persone) { alert("Non c'e niente da eliminare su questo tavolo."); return; }
+            const descr = haOrdini ? (tav.ordini.length + " art. - Euro " + sommaEuro(tav.ordini).toFixed(2)) : "solo nome cliente";
+            const nomeTxt = tav.nomeCliente ? (" di " + tav.nomeCliente) : "";
+            if (!confirm("ELIMINA ordine" + nomeTxt + " su " + nomeTavolo(tavoloSelezionatoId) + "? " + descr + " - Lordine sparisce, NON va in cassa e NON va in storico. Il tavolo torna libero.")) return;
+            const pren = tav.prenotazione;
+            appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, pren, tav.tavoloRif, "");
+            salvaTavoloSuCloud(tavoloSelezionatoId);
+            renderizzaTavoli();
+            chiudiModalTavolo();
+            mostraNotificaBanner("ORDINE ELIMINATO - " + nomeTavolo(tavoloSelezionatoId).toUpperCase());
+        }
+        function eliminaNomeTavolo(id) {
+            const tav = getTavolo(id);
+            if (!confirm("Togliere il nome '" + (tav.nomeCliente || "") + "' da " + nomeTavolo(id) + "? Il tavolo resta libero.")) return;
+            const pren = tav.prenotazione;
+            appData.tavoli[keyTavolo(id)] = creaTavoloLibero(id, pren, tav.tavoloRif, "");
+            salvaTavoloSuCloud(id);
+            renderizzaTavoli();
         }
 
         function pulisciRicercaProdotto() {
@@ -4719,7 +4755,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     try{
       var n = norm(nomeSito);
       var best = null, bestScore = 0;
-      (window.appData && window.appData.menu || []).forEach(function(cat){
+      (typeof appData !== 'undefined' && appData && appData.menu || []).forEach(function(cat){
         (cat.prodotti||[]).forEach(function(pr){
           var pn = norm(pr.nome);
           var score = 0;
@@ -4758,7 +4794,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         html += '<button type="button" onclick="importSitoScegliTavolo('+id+')" class="py-3 rounded-xl font-black text-sm '+(tavoloImportSel===id?'bg-emerald-500 text-slate-950 ring-2 ring-white': occ?'bg-red-900/60 text-slate-400 line-through':'bg-slate-800 text-slate-100')+'">Asp '+i+(occ?' • OCC':'')+'</button>';
       }
     } else {
-      var tot = 8; try{ tot = Number(window.appData.totalTavoli)||8; }catch(e){}
+      var tot = 8; try{ tot = Number(appData.totalTavoli)||8; }catch(e){}
       for(var n=1;n<=tot;n++){
         var tav2 = null; try{ tav2 = getTavolo(n); }catch(e){}
         var occ2 = tav2 && tav2.ordini && tav2.ordini.length>0;
@@ -4796,8 +4832,9 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'sito-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: prezzo, nota:'', inCucina: !bar, inBar: bar, bozza:true, inviatoCucina:false, inviatoBar:false });
       }
     });
-    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = window.appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
+    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
     tav.nomeCliente = String(datiImport.nome||'').slice(0,40);
+    tav.persone = Number(datiImport.persone) || null;
     var nota = 'SITO • Arrivo ' + (datiImport.ora||'') + (tipoImport==='locale' && datiImport.persone ? (' • ' + datiImport.persone + ' persone') : (tipoImport==='asporto' ? ' • ASPORTO' : '')) + (datiImport.note ? (' • ' + datiImport.note) : '');
     tav.notaOrdine = nota.slice(0,120);
     tav.ordini = tav.ordini.concat(righe);
