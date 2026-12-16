@@ -4697,7 +4697,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     try{
       var n = norm(nomeSito);
       var best = null, bestScore = 0;
-      (window.appData && window.appData.menu || []).forEach(function(cat){
+      (typeof appData !== 'undefined' && appData && appData.menu || []).forEach(function(cat){
         (cat.prodotti||[]).forEach(function(pr){
           var pn = norm(pr.nome);
           var score = 0;
@@ -4736,7 +4736,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         html += '<button type="button" onclick="importSitoScegliTavolo('+id+')" class="py-3 rounded-xl font-black text-sm '+(tavoloImportSel===id?'bg-emerald-500 text-slate-950 ring-2 ring-white': occ?'bg-red-900/60 text-slate-400 line-through':'bg-slate-800 text-slate-100')+'">Asp '+i+(occ?' • OCC':'')+'</button>';
       }
     } else {
-      var tot = 8; try{ tot = Number(window.appData.totalTavoli)||8; }catch(e){}
+      var tot = 8; try{ tot = Number(appData.totalTavoli)||8; }catch(e){}
       for(var n=1;n<=tot;n++){
         var tav2 = null; try{ tav2 = getTavolo(n); }catch(e){}
         var occ2 = tav2 && tav2.ordini && tav2.ordini.length>0;
@@ -4774,7 +4774,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'sito-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: prezzo, nota:'', inCucina: !bar, inBar: bar, bozza:true, inviatoCucina:false, inviatoBar:false });
       }
     });
-    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = window.appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
+    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = appData.operatoreCorrente; tav.operatore = appData.operatoreCorrente; }catch(e){} }
     tav.nomeCliente = String(datiImport.nome||'').slice(0,40);
     var nota = 'SITO • Arrivo ' + (datiImport.ora||'') + (tipoImport==='locale' && datiImport.persone ? (' • ' + datiImport.persone + ' persone') : (tipoImport==='asporto' ? ' • ASPORTO' : '')) + (datiImport.note ? (' • ' + datiImport.note) : '');
     tav.notaOrdine = nota.slice(0,120);
@@ -4792,9 +4792,9 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     if(mostrato || !datiImport) return;
     // Aspetta sblocco PIN + dati caricati
     var lock = document.getElementById('modal-lock');
-    var lockAperto = lock && (lock.classList.contains('hidden') || lock.style.display==='none');
+    var lockAperto = false; try{ if(!lock) lockAperto = true; else { var cs = getComputedStyle(lock); lockAperto = lock.classList.contains('hidden') || lock.style.display==='none' || cs.display==='none' || cs.visibility==='hidden'; } }catch(e){ lockAperto = lock && lock.classList.contains('hidden'); }
     if(!lockAperto) return;
-    if(!window.appData || !window.appData.menu) return;
+    if(typeof appData === 'undefined' || !appData || !appData.menu) return;
     mostrato = true;
     tipoImport = datiImport.tipo === 'asporto' ? 'asporto' : 'locale';
     var totale = datiImport.piatti.reduce(function(a,r){return a + parsePrezzo(r.prezzo);},0);
@@ -4814,7 +4814,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     document.getElementById('modal-import-sito').classList.remove('hidden');
   }
   datiImport = leggiImport();
-  if(datiImport) setInterval(mostraImport, 800);
+  if(datiImport){ window.__importSitoDati = datiImport; console.log('[IMPORT SITO] link letto, in attesa sblocco PIN', datiImport); setInterval(mostraImport, 800); }
 })();
 </script>
 
