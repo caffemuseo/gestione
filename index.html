@@ -4638,5 +4638,185 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
         cambiaLingua(lingua);
     })();
     </script>
+
+<!-- IMPORT ORDINE DA SITO (vetrina) - ?import=... -->
+<div id="modal-import-sito" class="hidden fixed inset-0 z-[95] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border-2 border-amber-400 rounded-3xl p-5 shadow-2xl max-h-[92dvh] overflow-y-auto">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h3 class="text-lg font-black text-amber-300">📲 Ordine da sito — da confermare</h3>
+        <p class="text-xs text-slate-400 mt-1">Dati importati da WhatsApp / vetrina. Tu decidi il tavolo, poi confermi e va in cucina / bar.</p>
+      </div>
+      <button type="button" onclick="chiudiImportSito()" class="bg-slate-800 text-slate-300 w-9 h-9 rounded-xl font-black">✕</button>
+    </div>
+    <div id="import-sito-dettagli" class="mt-4"></div>
+    <div class="mt-4">
+      <p class="text-xs font-black uppercase tracking-wide text-slate-400 mb-2">1️⃣ Tipo ordine</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="import-tipo-locale" onclick="importSitoSetTipo('locale')" class="py-3 rounded-xl font-black text-sm bg-amber-500 text-slate-950">🍽️ NEL LOCALE</button>
+        <button type="button" id="import-tipo-asporto" onclick="importSitoSetTipo('asporto')" class="py-3 rounded-xl font-black text-sm bg-slate-800 text-slate-200">🥡 ASPORTO</button>
+      </div>
+    </div>
+    <div class="mt-4">
+      <p class="text-xs font-black uppercase tracking-wide text-slate-400 mb-2">2️⃣ Scegli il tavolo <span class="text-amber-300">(decidi tu)</span></p>
+      <div id="import-sito-tavoli" class="grid grid-cols-4 gap-2"></div>
+      <p id="import-sito-tavolo-sel" class="text-sm font-bold text-amber-300 mt-2">Nessun tavolo scelto</p>
+    </div>
+    <div id="import-sito-avvisi" class="mt-3"></div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button type="button" onclick="chiudiImportSito()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-black py-3 rounded-xl text-sm">RIFIUTA / CHIUDI</button>
+      <button type="button" onclick="confermaImportSito()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm">✅ CONFERMA E INVIA</button>
+    </div>
+    <p class="text-[11px] text-slate-500 mt-3 text-center">Confermando, l'ordine va in cucina / bar come un ordine normale. Se non hai posto, chiudi e rispondi tu su WhatsApp.</p>
+  </div>
+</div>
+
+
+<script>
+/* ===== IMPORT ORDINE DA SITO (?import=) — vetrina -> gestionale ===== */
+(function(){
+  var datiImport = null, tipoImport = 'locale', tavoloImportSel = null, mostrato = false;
+  function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+  function parsePrezzo(v){
+    if(typeof v==='number') return v;
+    var m = String(v||'').replace(',', '.').match(/[0-9]+(?:\.[0-9]+)?/);
+    return m ? parseFloat(m[0]) : 0;
+  }
+  function leggiImport(){
+    try{
+      var q = new URLSearchParams(location.search);
+      var enc = q.get('import');
+      if(!enc) return null;
+      var b64 = enc.replace(/-/g,'+').replace(/_/g,'/');
+      while(b64.length % 4) b64 += '=';
+      var json = decodeURIComponent(escape(atob(b64)));
+      return JSON.parse(json);
+    }catch(e){ return null; }
+  }
+  function trovaProdottoMenu(nomeSito){
+    try{
+      var n = norm(nomeSito);
+      var best = null, bestScore = 0;
+      (window.appData && window.appData.menu || []).forEach(function(cat){
+        (cat.prodotti||[]).forEach(function(pr){
+          var pn = norm(pr.nome);
+          var score = 0;
+          if(pn === n) score = 100;
+          else if(pn && n && (pn.indexOf(n)>=0 || n.indexOf(pn)>=0)) score = 80;
+          else {
+            var parole = n.split(' ').filter(function(w){return w.length>3;});
+            var hit = parole.filter(function(w){return pn.indexOf(w)>=0;}).length;
+            if(parole.length && hit/parole.length >= 0.6) score = 50 + hit;
+          }
+          if(score > bestScore){ bestScore = score; best = {prod: pr, cat: cat}; }
+        });
+      });
+      return bestScore >= 50 ? best : null;
+    }catch(e){ return null; }
+  }
+  function isBibitaBar(nome){
+    var n = norm(nome);
+    return /(caffe|cappuccino|macchiato|orzo|ginseng|latte|americano|cioccolata|the|tisana|brulle|spritz|prosecco|vino|birra|lattina|aperitiv|gingerino|crodino|campari|spremuta|succo|acqua|menta|brioche|krapfen|ciambella|pancake|crepe|plumcake)/.test(n);
+  }
+  window.importSitoSetTipo = function(tipo){
+    tipoImport = tipo;
+    document.getElementById('import-tipo-locale').className = 'py-3 rounded-xl font-black text-sm ' + (tipo==='locale' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200');
+    document.getElementById('import-tipo-asporto').className = 'py-3 rounded-xl font-black text-sm ' + (tipo==='asporto' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200');
+    tavoloImportSel = null;
+    renderTavoliImport();
+  };
+  function renderTavoliImport(){
+    var box = document.getElementById('import-sito-tavoli'); if(!box) return;
+    var html = '';
+    if(tipoImport === 'asporto'){
+      for(var i=1;i<=10;i++){
+        var id = 1000+i, tav = null;
+        try{ tav = getTavolo(id); }catch(e){}
+        var occ = tav && tav.ordini && tav.ordini.length>0;
+        html += '<button type="button" onclick="importSitoScegliTavolo('+id+')" class="py-3 rounded-xl font-black text-sm '+(tavoloImportSel===id?'bg-emerald-500 text-slate-950 ring-2 ring-white': occ?'bg-red-900/60 text-slate-400 line-through':'bg-slate-800 text-slate-100')+'">Asp '+i+(occ?' • OCC':'')+'</button>';
+      }
+    } else {
+      var tot = 8; try{ tot = Number(window.appData.totalTavoli)||8; }catch(e){}
+      for(var n=1;n<=tot;n++){
+        var tav2 = null; try{ tav2 = getTavolo(n); }catch(e){}
+        var occ2 = tav2 && tav2.ordini && tav2.ordini.length>0;
+        html += '<button type="button" onclick="importSitoScegliTavolo('+n+')" class="py-3 rounded-xl font-black text-sm '+(tavoloImportSel===n?'bg-emerald-500 text-slate-950 ring-2 ring-white': occ2?'bg-red-900/60 text-slate-400 line-through':'bg-slate-800 text-slate-100')+'">'+n+(occ2?' • OCC':'')+'</button>';
+      }
+    }
+    box.innerHTML = html;
+    var lbl = document.getElementById('import-sito-tavolo-sel');
+    if(lbl) lbl.textContent = tavoloImportSel ? ('✅ Scelto: ' + (tipoImport==='asporto' ? ('Asporto '+(tavoloImportSel-1000)) : ('Tavolo '+tavoloImportSel))) : 'Nessun tavolo scelto';
+  }
+  window.importSitoScegliTavolo = function(id){
+    var tav = null; try{ tav = getTavolo(id); }catch(e){}
+    if(tav && tav.ordini && tav.ordini.length>0){
+      if(!confirm('Questo tavolo è già occupato. Vuoi comunque aggiungere l\'ordine a questo tavolo?')) return;
+    }
+    tavoloImportSel = id; renderTavoliImport();
+  };
+  window.chiudiImportSito = function(){
+    document.getElementById('modal-import-sito').classList.add('hidden');
+    try{ history.replaceState(null,'', location.pathname); }catch(e){}
+  };
+  window.confermaImportSito = function(){
+    if(!datiImport || !datiImport.piatti || !datiImport.piatti.length){ alert('Nessun piatto da importare.'); return; }
+    if(!tavoloImportSel){ alert('Scegli prima il tavolo (decidi tu).'); return; }
+    var tav = getTavolo(tavoloImportSel);
+    var righe = [], nonTrovati = [];
+    datiImport.piatti.forEach(function(r){
+      var match = trovaProdottoMenu(r.nome);
+      var prezzo = parsePrezzo(r.prezzo);
+      if(match){
+        righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: match.prod.id, nome: match.prod.nome, prezzo: Number(match.prod.prezzo)||prezzo, nota:'', inCucina: Boolean(match.cat.inCucina), inBar: Boolean(match.cat.inBar), bozza:true, inviatoCucina:false, inviatoBar:false });
+      } else {
+        nonTrovati.push(r.nome);
+        var bar = isBibitaBar(r.nome);
+        righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'sito-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: prezzo, nota:'', inCucina: !bar, inBar: bar, bozza:true, inviatoCucina:false, inviatoBar:false });
+      }
+    });
+    if(tav.ordini.length===0){ tav.stato='occupato'; tav.oraApertura = (typeof oraCorrenteStr==='function'?oraCorrenteStr():''); try{ tav.operatoreApertura = window.appData.operatoreCorrente; tav.operatore = window.appData.operatoreCorrente; }catch(e){} }
+    tav.nomeCliente = String(datiImport.nome||'').slice(0,40);
+    var nota = 'SITO • Arrivo ' + (datiImport.ora||'') + (tipoImport==='locale' && datiImport.persone ? (' • ' + datiImport.persone + ' persone') : (tipoImport==='asporto' ? ' • ASPORTO' : '')) + (datiImport.note ? (' • ' + datiImport.note) : '');
+    tav.notaOrdine = nota.slice(0,120);
+    tav.ordini = tav.ordini.concat(righe);
+    tavoloSelezionatoId = tavoloImportSel;
+    try{ salvaTavoloSuCloud(tavoloImportSel); }catch(e){}
+    document.getElementById('modal-import-sito').classList.add('hidden');
+    try{ history.replaceState(null,'', location.pathname); }catch(e){}
+    if(typeof inviaOrdineAutomatico==='function') inviaOrdineAutomatico();
+    var msg = 'Ordine da sito importato su ' + (tipoImport==='asporto' ? ('Asporto '+(tavoloImportSel-1000)) : ('Tavolo '+tavoloImportSel)) + ' e inviato a cucina/bar.';
+    if(nonTrovati.length) msg += '\nProdotti non trovati nel menu (inviati comunque come cucina/bar generici): ' + nonTrovati.join(', ');
+    setTimeout(function(){ alert(msg); }, 300);
+  };
+  function mostraImport(){
+    if(mostrato || !datiImport) return;
+    // Aspetta sblocco PIN + dati caricati
+    var lock = document.getElementById('modal-lock');
+    var lockAperto = lock && (lock.classList.contains('hidden') || lock.style.display==='none');
+    if(!lockAperto) return;
+    if(!window.appData || !window.appData.menu) return;
+    mostrato = true;
+    tipoImport = datiImport.tipo === 'asporto' ? 'asporto' : 'locale';
+    var totale = datiImport.piatti.reduce(function(a,r){return a + parsePrezzo(r.prezzo);},0);
+    var det = '<div class="bg-slate-950 border border-slate-700 rounded-2xl p-3 text-sm">'
+      + '<div class="flex justify-between"><span class="text-slate-400">Tipo</span><b>'+(tipoImport==='asporto'?'🥡 Asporto':'🍽️ Nel locale')+'</b></div>'
+      + '<div class="flex justify-between mt-1"><span class="text-slate-400">Nome</span><b>'+String(datiImport.nome||'-').replace(/</g,'&lt;')+'</b></div>'
+      + '<div class="flex justify-between mt-1"><span class="text-slate-400">Arrivo</span><b>'+String(datiImport.ora||'-')+'</b></div>'
+      + (tipoImport==='locale' ? '<div class="flex justify-between mt-1"><span class="text-slate-400">Persone</span><b>'+String(datiImport.persone||'-')+'</b></div>' : '')
+      + (datiImport.note ? '<div class="mt-1"><span class="text-slate-400">Note: </span><b>'+String(datiImport.note).replace(/</g,'&lt;')+'</b></div>' : '')
+      + '</div><div class="mt-3 bg-slate-950 border border-slate-700 rounded-2xl p-3"><p class="text-xs font-black uppercase tracking-wide text-slate-400 mb-2">Piatti ('+datiImport.piatti.length+')</p>'
+      + datiImport.piatti.map(function(r,i){ var m=trovaProdottoMenu(r.nome); return '<div class="flex justify-between text-sm py-1 border-b border-slate-800 last:border-0"><span>'+(i+1)+'. '+String(r.nome).replace(/</g,'&lt;')+(m?'':' <span class="text-amber-300 text-xs">⚠️ non in menu</span>')+'</span><b class="text-amber-300">'+String(r.prezzo)+'</b></div>'; }).join('')
+      + '<div class="flex justify-between font-black mt-2"><span>Totale</span><span class="text-amber-300">'+totale.toFixed(2).replace('.',',')+' €</span></div></div>';
+    document.getElementById('import-sito-dettagli').innerHTML = det;
+    document.getElementById('import-tipo-locale').className = 'py-3 rounded-xl font-black text-sm ' + (tipoImport==='locale' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200');
+    document.getElementById('import-tipo-asporto').className = 'py-3 rounded-xl font-black text-sm ' + (tipoImport==='asporto' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200');
+    renderTavoliImport();
+    document.getElementById('modal-import-sito').classList.remove('hidden');
+  }
+  datiImport = leggiImport();
+  if(datiImport) setInterval(mostraImport, 800);
+})();
+</script>
+
 </body>
 </html>
