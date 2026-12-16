@@ -2022,7 +2022,7 @@
                     fused.style.gridColumn = `span ${Math.min(membri.length, 5)}`;
                     fused.innerHTML = `
                         <div class="px-2.5 pt-2.5 pb-2 border-b border-rose-500/40 flex items-center justify-between gap-1 flex-wrap">
-                            <span class="font-bold text-sm text-rose-300">Bancone Posti ${membri.map(m => m - 3000).join(" + ")} <span class="text-amber-300">• ${membri.map(m => { const tm = getTavolo(m); return tm.nomeCliente ? esc(tm.nomeCliente) : ""; }).filter(Boolean).join(" + ") || ""}</span></span>
+                            <span class="font-bold text-sm text-rose-300 min-w-0 flex-1 truncate">Bancone Posti ${membri.map(m => m - 3000).join(" + ")} <span class="text-amber-300">• ${membri.map(m => { const tm = getTavolo(m); return tm.nomeCliente ? esc(tm.nomeCliente) : ""; }).filter(Boolean).join(" + ") || ""}</span></span>
                             <span class="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full uppercase">Unito ${membri.map(m => m - 3000).join("+")} • Unico conto</span>
                         </div>
                         <div class="flex divide-x divide-rose-500/40">
@@ -2042,12 +2042,12 @@
                     continue;
                 }
                 const card = document.createElement("div");
-                card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md ${statoStile}`;
+                card.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition active:scale-95 shadow-md overflow-hidden min-w-0 ${statoStile}`;
                 card.onclick = () => clickTavolo(i);
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
-                        <span class="font-bold text-base whitespace-nowrap ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}${tav.nomeCliente ? ` <span class="text-amber-300">• ${esc(tav.nomeCliente)}</span>` : ""}</span>
+                        <span class="min-w-0 flex-1"><span class="block font-bold text-base truncate ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>${tav.nomeCliente ? `<span class="block text-sm font-bold text-amber-300 truncate">• ${esc(tav.nomeCliente)}</span>` : ""}</span>
                         <div class="flex items-center gap-1 flex-wrap justify-end">${badgesHTML}</div>
                     </div>
                     <div class="my-0.5">
