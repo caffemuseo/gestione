@@ -940,6 +940,26 @@
         function gruppoDi(id) { const tav = getTavolo(id); const g = Array.isArray(tav.gruppoBancone) ? tav.gruppoBancone.map(Number).filter(n => isBancone(n)) : []; return [...new Set(g.includes(Number(id)) ? g : [Number(id), ...g])].sort((a,b)=>a-b); }
         function membriGruppo(id) { return gruppoDi(id); }
         function inGruppoBancone(id) { return gruppoDi(id).length > 1; }
+        function pulisciGruppiOrfani() {
+            // Un gruppo e' valido solo se TUTTI i membri si elencano a vicenda con lo stesso elenco.
+            // Se un posto elenca un gruppo che gli altri non confermano (es. dopo Separa/Elimina
+            // salvati a meta' sul cloud), quel posto restava nascosto in griglia per sempre:
+            // lo sganciamo dal gruppo fantasma e torna visibile, libero o col suo ordine.
+            const daSalvare = [];
+            for (let id = 3001; id <= 3000 + NUM_BANCONE; id++) {
+                const tav = getTavolo(id);
+                const g = Array.isArray(tav.gruppoBancone) ? tav.gruppoBancone.map(Number) : null;
+                if (!g || g.length <= 1) continue;
+                const valido = g.includes(id) && g.every(m => {
+                    if (!isBancone(m)) return false;
+                    const gm = getTavolo(m).gruppoBancone;
+                    return Array.isArray(gm) && gm.length === g.length && g.every(x => gm.map(Number).includes(x));
+                });
+                if (!valido) { tav.gruppoBancone = null; if (!(tav.ordini || []).length) tav.stato = "libero"; daSalvare.push(id); }
+            }
+            if (daSalvare.length && typeof salvaTavoliInsieme === "function") { try { salvaTavoliInsieme(daSalvare); } catch(e) {} }
+            return daSalvare;
+        }
         function totaleGruppo(id) { return membriGruppo(id).reduce((s, m) => s + sommaEuro(getTavolo(m).ordini), 0); }
         function artGruppo(id) { return membriGruppo(id).reduce((s, m) => s + (getTavolo(m).ordini || []).length, 0); }
         function ordiniGruppo(id) { const out=[]; for (const m of membriGruppo(id)) for (const o of getTavolo(m).ordini) out.push(o); return out; }
@@ -951,7 +971,7 @@
             if (g.length<=1) return;
             const resto=g.filter(m=>m!==id);
             if (!confirm(`Separare ${nomeTavolo(id)} dal gruppo ${g.map(nomeTavolo).join(" + ")}?\n\n${nomeTavolo(id)} torna conto da solo con i suoi articoli, gli altri restano uniti.`)) return;
-            getTavolo(id).gruppoBancone=null; impostaGruppoBancone(resto);
+            getTavolo(id).gruppoBancone=null; impostaGruppoBancone(resto, false); salvaTavoliInsieme(g);
             renderizzaTavoli(); renderizzaListaOrdiniTavolo(); aggiornaTitoloModalTavolo();
             mostraNotificaBanner(`${nomeTavolo(id).toUpperCase()} SEPARATO DAL GRUPPO`);
         }
@@ -1962,6 +1982,7 @@
         function renderizzaTavoli() {
             const container = document.getElementById("griglia-tavoli");
             if (!container) return;
+            try { pulisciGruppiOrfani(); } catch(e) {}
             ripristinaPrenotazioniDaSlot();
             const numTavoli = Math.max(1, parseInt(appData.totalTavoli, 10) || 8);
             document.getElementById("input-num-tavoli").value = numTavoli;
@@ -2527,8 +2548,23 @@
             const nomeTxt = tav.nomeCliente ? (" di " + tav.nomeCliente) : "";
             if (!confirm("ELIMINA ordine" + nomeTxt + " su " + nomeTavolo(tavoloSelezionatoId) + "? " + descr + " - Lordine sparisce, NON va in cassa e NON va in storico. Il tavolo torna libero.")) return;
             const pren = tav.prenotazione;
-            appData.tavoli[keyTavolo(tavoloSelezionatoId)] = creaTavoloLibero(tavoloSelezionatoId, pren, tav.tavoloRif, "");
-            salvaTavoloSuCloud(tavoloSelezionatoId);
+            const idElim = Number(tavoloSelezionatoId);
+            appData.tavoli[keyTavolo(idElim)] = creaTavoloLibero(idElim, pren, tav.tavoloRif, "");
+            // Sgancia gli altri posti bancone che elencavano questo posto nel loro gruppo,
+            // altrimenti restano nascosti in griglia come gruppo fantasma
+            const sganciati = [];
+            for (let bid = 3001; bid <= 3000 + NUM_BANCONE; bid++) {
+                if (bid === idElim) continue;
+                const bt = getTavolo(bid);
+                if (Array.isArray(bt.gruppoBancone) && bt.gruppoBancone.map(Number).includes(idElim)) {
+                    const restanti = bt.gruppoBancone.map(Number).filter(m => m !== idElim);
+                    bt.gruppoBancone = restanti.length > 1 ? restanti : null;
+                    if (!(bt.ordini || []).length && !bt.gruppoBancone) bt.stato = "libero";
+                    sganciati.push(bid);
+                }
+            }
+            salvaTavoloSuCloud(idElim);
+            if (sganciati.length) salvaTavoliInsieme(sganciati);
             renderizzaTavoli();
             chiudiModalTavolo();
             mostraNotificaBanner("ORDINE ELIMINATO - " + nomeTavolo(tavoloSelezionatoId).toUpperCase());
@@ -3809,7 +3845,7 @@
                 mostraNotificaBanner(`POSTI ${membri.map(m=>m-3000).join("+")} UNITI IN UN UNICO CONTO!`);
                 return;
             }
-            if (inGruppoBancone(srcId)) { const resto = gruppoDi(srcId).filter(m => m !== srcId); getTavolo(srcId).gruppoBancone = null; if (resto.length > 1) impostaGruppoBancone(resto, false); else if (resto.length === 1) getTavolo(resto[0]).gruppoBancone = null; }
+            if (inGruppoBancone(srcId)) { const resto = gruppoDi(srcId).filter(m => m !== srcId); getTavolo(srcId).gruppoBancone = null; if (resto.length > 1) impostaGruppoBancone(resto, false); else if (resto.length === 1) getTavolo(resto[0]).gruppoBancone = null; try { salvaTavoliInsieme([...resto, srcId]); } catch(e) {} }
             if (destOccupato) {
                 const ok = confirm(`Il ${nomeTavolo(destId)} è già occupato (€ ${sommaEuro(tavDest.ordini).toFixed(2)}).\n\nVuoi UNIRE l'ordine di ${nomeTavolo(srcId)}${nomeSrc ? " (" + nomeSrc + ")" : ""} a ${nomeTavolo(destId)}?\nSe confermi, gli articoli si sommano in UN unico conto su ${nomeTavolo(destId)}.`);
                 if (!ok) return;
