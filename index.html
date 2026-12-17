@@ -904,8 +904,10 @@
         let primoCaricamentoCompletato = false;
 
         const NUM_ASPORTO = 10;
-        // Slot ordini anticipati: tanti quanti i tavoli attivi (max 100). Se aumenti i tavoli per il plateatico, aumentano in automatico anche gli anticipati.
-        function NUM_PRENOTATI() { return Math.max(1, Math.min(100, parseInt(appData.totalTavoli, 10) || 8)); }
+        // Slot ordini anticipati: limite fisso alto, slegato dal numero tavoli.
+        // Prima erano tanti quanti i tavoli (es. 6 tavoli = max 6 anticipati, e con slot rimasti
+        // agganciati a vecchie prenotazioni si bloccava anche prima, a 4).
+        function NUM_PRENOTATI() { return 30; }
 
         // ---- Bozze (righe non ancora inviate) e coda di sincronizzazione ----
         function bozzaValida(o) {
@@ -2279,9 +2281,13 @@
                 let libero = 0;
                 for (let i = 1; i <= NUM_PRENOTATI(); i++) {
                     const t = getTavolo(2000 + i);
-                    if (t.ordini.length === 0 && !t.tavoloRif) { libero = 2000 + i; break; }
+                    if (t.ordini.length > 0) continue;
+                    if (!t.tavoloRif) { libero = 2000 + i; break; }
+                    // Slot rimasto agganciato a una vecchia prenotazione che non lo reclama piu': riutilizzabile
+                    const rif = getTavolo(t.tavoloRif);
+                    if (!rif.prenotazione || Number(rif.prenotazione.slot) !== 2000 + i) { libero = 2000 + i; break; }
                 }
-                if (!libero) { alert("Ci sono troppi ordini anticipati aperti."); return; }
+                if (!libero) { alert("Ci sono troppi ordini anticipati aperti (limite 30 contemporanei)."); return; }
                 sl = getTavolo(libero);
                 sl.tavoloRif = Number(id);
                 tav.prenotazione.slot = libero;
