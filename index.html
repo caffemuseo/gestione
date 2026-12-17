@@ -68,6 +68,13 @@
         .anim-pronto {
             animation: pulse-fast 1s infinite;
         }
+        @keyframes lampeggio-prepara {
+            0%, 100% { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.85), 0 0 28px rgba(239,68,68,.55); background-color: #450a0a; }
+            50% { border-color: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.9), 0 0 28px rgba(250,204,21,.55); background-color: #422006; }
+        }
+        .anim-prepara {
+            animation: lampeggio-prepara 0.9s infinite;
+        }
 
         .modal-max-height {
             max-height: 95dvh;
@@ -2362,6 +2369,27 @@
             return `<span class="inline-flex items-center gap-1.5 ml-2 align-middle text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(t)}</span>`;
         }
 
+        function minutiAllaPrenotazione(tav) {
+            let pr = tav && tav.prenotazione;
+            if ((!pr || !pr.ora) && tav && tav.tavoloRif) { const rif = getTavolo(tav.tavoloRif); if (rif) pr = rif.prenotazione; }
+            if (!pr || !pr.ora) return null;
+            const m = String(pr.ora).match(/^(\d{1,2}):(\d{2})$/);
+            if (!m) return null;
+            const ora = new Date();
+            return (Number(m[1]) * 60 + Number(m[2])) - (ora.getHours() * 60 + ora.getMinutes());
+        }
+        function daPreparareOra(tav) {
+            const diff = minutiAllaPrenotazione(tav);
+            // Lampeggia da 5 minuti prima dell'orario prenotato, e continua se l'orario e' gia' passato
+            return diff !== null && diff <= 5 && diff >= -180;
+        }
+        function preparaOraBadgeHTML(tav) {
+            if (!daPreparareOra(tav)) return "";
+            const diff = minutiAllaPrenotazione(tav);
+            const quando = diff > 1 ? `arrivo tra ${diff} min` : (diff === 1 ? "arrivo tra 1 min" : (diff === 0 ? "arrivo ora" : `arrivo ${-diff} min fa`));
+            return `<span class="inline-flex items-center gap-1.5 ml-2 align-middle text-sm md:text-xl font-black text-slate-950 bg-yellow-400 border border-yellow-200 rounded-full px-2.5 py-0.5 anim-pronto">PREPARA ORA - ${quando}</span>`;
+        }
+
         function tavoliOccupatiOltre(n) {
             for (let i = n + 1; i <= appData.totalTavoli; i++) {
                 if (getTavolo(i).ordini.length > 0) {
@@ -3402,13 +3430,13 @@
                 const statoAnt = nAnt > 0 ? `Ordine anticipato: ${nAnt} art. (non in questo reparto o gia' pronto)`
                     : (nBozza > 0 ? `Ordine anticipato: ${nBozza} art. NON ancora inviato` : "Nessun ordine anticipato inserito");
                 const card = document.createElement("div");
-                card.className = "bg-slate-900 border-2 border-dashed border-red-500/70 rounded-2xl p-4 shadow-xl opacity-95";
+                card.className = "bg-slate-900 border-2 border-dashed border-red-500/70 rounded-2xl p-4 shadow-xl opacity-95" + (daPreparareOra(tv) ? " anim-prepara" : "");
                 card.innerHTML = `
                     <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2 mb-2">
                         <span class="text-2xl md:text-4xl font-black text-red-300">${nomeTavolo(tv.id).toUpperCase()}</span>
                         <span class="inline-flex items-center gap-1.5 text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}${pr.persone ? " • " + pr.persone + " pers." : ""}</span>
                     </div>
-                    <p class="text-base md:text-xl font-bold text-amber-300">PRENOTAZIONE IN ARRIVO</p>
+                    <p class="text-base md:text-xl font-bold text-amber-300">PRENOTAZIONE IN ARRIVO${preparaOraBadgeHTML(tv)}</p>
                     <p class="text-sm md:text-lg text-slate-300 mt-1">${statoAnt}</p>`;
                 container.appendChild(card);
                 aggiunte++;
@@ -3438,12 +3466,12 @@
 
                     const card = document.createElement("div");
                     card.dataset.ts = tav.prioCucina || tav.tsInvioCucina || 0;
-                    card.className = "bg-slate-900 border-2 border-amber-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl";
+                    card.className = "bg-slate-900 border-2 border-amber-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl" + (daPreparareOra(tav) ? " anim-prepara" : "");
                     card.innerHTML = `
                         <div>
                             <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-800 pb-2 mb-3">
                                 <div class="flex flex-wrap items-center gap-y-1">
-                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
+                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-amber-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}${preparaOraBadgeHTML(tav)}
                                     ${tav.oraInvioCucina ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioCucina}</span>${badgeAttesa(tav.tsInvioCucina)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -3729,12 +3757,12 @@
 
                     const card = document.createElement("div");
                     card.dataset.ts = tav.prioBar || tav.tsInvioBar || 0;
-                    card.className = "bg-slate-900 border-2 border-sky-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl";
+                    card.className = "bg-slate-900 border-2 border-sky-500/50 rounded-2xl p-4 flex flex-col justify-between shadow-xl" + (daPreparareOra(tav) ? " anim-prepara" : "");
                     card.innerHTML = `
                         <div>
                             <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-800 pb-2 mb-3">
                                 <div class="flex flex-wrap items-center gap-y-1">
-                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}
+                                    <span class="pos-ordine inline-flex items-center justify-center min-w-[2.25rem] h-9 md:min-w-[3rem] md:h-12 px-2 mr-2 rounded-lg bg-orange-500 text-black font-black text-xl md:text-3xl align-middle"></span><span class="text-2xl md:text-4xl font-black text-sky-400">${nomeTavolo(tav.id).toUpperCase()}</span>${prenChipHTML(tav)}${preparaOraBadgeHTML(tav)}
                                     ${tav.oraInvioBar ? `<span class="text-sm md:text-base text-slate-400 ml-2 whitespace-nowrap"><i class="fa-regular fa-clock"></i> ${tav.oraInvioBar}</span>${badgeAttesa(tav.tsInvioBar)}` : ""}
                                 </div>
                                 <div class="flex items-center gap-2">
