@@ -1134,7 +1134,7 @@
             if (isBancone(n)) return `Bancone Posto ${n - 3000}`;
             if (n > 2000) {
                 const t = appData.tavoli && appData.tavoli[`tavolo_${id}`];
-                return t && t.tavoloRif ? `Tavolo ${t.tavoloRif} (prenotato)` : `Prenotazione ${n - 2000}`;
+                return t && t.tavoloRif ? `${nomeTavolo(t.tavoloRif)} (prenotato)` : `Prenotazione ${n - 2000}`;
             }
             if (n > 1000) return `Asporto ${n - 1000}`;
             return `Tavolo ${id}`;
@@ -3381,6 +3381,41 @@
             }
         }
 
+        function aggiungiCardPrenotazioni(container, reparto) {
+            // Tutte le prenotazioni devono vedersi in cucina/bar, anche senza ordine anticipato inviato.
+            // Prima arrivava in reparto solo chi aveva l'anticipo gia' inviato: le altre prenotazioni
+            // (solo nome e ora) restavano invisibili in cucina/bar.
+            const isC = reparto === "cucina";
+            const ids = [];
+            for (let i = 1; i <= appData.totalTavoli; i++) ids.push(i);
+            if (appData.banconeAttivo) for (let i = 1; i <= NUM_BANCONE; i++) ids.push(3000 + i);
+            const pren = ids.map(i => getTavolo(i)).filter(tv => tv && tv.prenotazione)
+                .sort((a,b) => String(a.prenotazione.ora||"99:99").localeCompare(String(b.prenotazione.ora||"99:99")));
+            let aggiunte = 0;
+            for (const tv of pren) {
+                const sl = (typeof slotDiPrenotazione === "function") ? slotDiPrenotazione(tv.id) : null;
+                const nAnt = sl ? sl.ordini.filter(o => !o.bozza).length : 0;
+                const nBozza = sl ? sl.ordini.filter(o => o.bozza).length : 0;
+                // Se l'anticipo e' gia' in attesa in questo reparto, la sua card c'e' gia' sopra
+                if (sl && (isC ? sl.statoCucina : sl.statoBar) === "in_attesa" && sl.ordini.length > 0) continue;
+                const pr = tv.prenotazione;
+                const statoAnt = nAnt > 0 ? `Ordine anticipato: ${nAnt} art. (non in questo reparto o gia' pronto)`
+                    : (nBozza > 0 ? `Ordine anticipato: ${nBozza} art. NON ancora inviato` : "Nessun ordine anticipato inserito");
+                const card = document.createElement("div");
+                card.className = "bg-slate-900 border-2 border-dashed border-red-500/70 rounded-2xl p-4 shadow-xl opacity-95";
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2 mb-2">
+                        <span class="text-2xl md:text-4xl font-black text-red-300">${nomeTavolo(tv.id).toUpperCase()}</span>
+                        <span class="inline-flex items-center gap-1.5 text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}${pr.persone ? " • " + pr.persone + " pers." : ""}</span>
+                    </div>
+                    <p class="text-base md:text-xl font-bold text-amber-300">PRENOTAZIONE IN ARRIVO</p>
+                    <p class="text-sm md:text-lg text-slate-300 mt-1">${statoAnt}</p>`;
+                container.appendChild(card);
+                aggiunte++;
+            }
+            return aggiunte;
+        }
+
         function renderizzaVistaCucina() {
             const container = document.getElementById("container-ordini-cucina");
             if (!container) return;
@@ -3431,8 +3466,9 @@
             }
 
             ordinaCardPerAttesa(container);
+            const nPrenCard = aggiungiCardPrenotazioni(container, "cucina");
             renderizzaPronti("cucina");
-            if (conteggioInAttesa === 0) {
+            if (conteggioInAttesa === 0 && nPrenCard === 0) {
                 container.innerHTML = `
                     <div class="col-span-full py-16 text-center text-slate-500">
                         <i class="fa-solid fa-utensils text-4xl mb-3 block"></i>
@@ -3721,8 +3757,9 @@
             }
 
             ordinaCardPerAttesa(container);
+            const nPrenCard = aggiungiCardPrenotazioni(container, "bar");
             renderizzaPronti("bar");
-            if (conteggioInAttesa === 0) {
+            if (conteggioInAttesa === 0 && nPrenCard === 0) {
                 container.innerHTML = `
                     <div class="col-span-full py-16 text-center text-slate-500">
                         <i class="fa-solid fa-mug-hot text-4xl mb-3 block"></i>
