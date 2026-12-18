@@ -4859,7 +4859,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
   function leggiImport(){
     try{
       var q = new URLSearchParams(location.search);
-      var enc = q.get('import');
+      var enc = q.get('i') || q.get('import');
       if(enc){
         try{ sessionStorage.setItem('cm_import_sito', enc); }catch(e){}
       } else {
@@ -4868,8 +4868,22 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
       if(!enc) return null;
       var b64 = enc.replace(/-/g,'+').replace(/_/g,'/');
       while(b64.length % 4) b64 += '=';
-      var json = decodeURIComponent(escape(atob(b64)));
-      return JSON.parse(json);
+      var txt = decodeURIComponent(escape(atob(b64)));
+      if(txt.indexOf('2|') === 0){
+        var f = txt.split('|');
+        var piatti = [];
+        (f[7]||'').split(';').filter(Boolean).forEach(function(r){
+          var c = r.split('*'); var qta = parseInt(c[0],10)||1;
+          var pr = parseFloat(c[2])||0;
+          var prezzoTxt = (pr % 1 === 0 ? String(pr) : pr.toFixed(2).replace('.',',')) + ' €';
+          for(var k=0;k<qta;k++) piatti.push({nome: decodeURIComponent((c[1]||'').replace(/_/g,' ')), prezzo: prezzoTxt});
+        });
+        return { tipo: f[1]==='A' ? 'asporto' : 'locale',
+                 posto: f[2]==='F' ? 'fuori' : (f[2]==='D' ? 'dentro' : ''),
+                 nome: decodeURIComponent((f[3]||'').replace(/_/g,' ')), ora: f[4]||'', persone: f[5]||'',
+                 note: decodeURIComponent((f[6]||'').replace(/_/g,' ')), piatti: piatti };
+      }
+      return JSON.parse(txt);
     }catch(e){ return null; }
   }
   function trovaProdottoMenu(nomeSito){
