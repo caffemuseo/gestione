@@ -554,6 +554,17 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-4 pb-24 space-y-6">
+                <!-- SEZIONE REPORT GIORNALIERO -->
+                <div class="bg-slate-950 border border-emerald-500/40 rounded-2xl p-4">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-simple"></i> Report Giornaliero
+                        </h3>
+                        <input type="date" id="report-data" onchange="renderReportAdmin()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div id="report-giornaliero"></div>
+                </div>
+
                 <!-- SEZIONE LOGO E NOME LOCALE -->
                 <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
                     <h3 class="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2">
@@ -4144,6 +4155,58 @@
                 </div>`;
         }
 
+
+        // Report giornaliero in Admin: conti, incassi e cosa è stato venduto nel giorno scelto
+        function renderReportAdmin(daCloud) {
+            const box = document.getElementById("report-giornaliero");
+            const inp = document.getElementById("report-data");
+            if (!box || !inp) return;
+            if (!inp.value) inp.value = dataLocaleISO(new Date());
+            if (!daCloud && typeof isFirebaseInitialized !== "undefined" && isFirebaseInitialized && db) {
+                db.ref("barData/storico").once("value", (s) => {
+                    const val = s.val();
+                    if (val) appData.storico = Object.values(val);
+                    renderReportAdmin(true);
+                });
+            }
+            const conti = (appData.storico || []).filter(r => dataLocaleISO(new Date(r.id)) === inp.value);
+            const cent = (n) => Math.round((Number(n) || 0) * 100);
+            const incasso = conti.reduce((a, r) => a + cent(r.totale), 0);
+            const contanti = conti.filter(r => String(r.metodo || "").startsWith("Contanti")).reduce((a, r) => a + cent(r.totale), 0);
+            const carta = conti.filter(r => String(r.metodo || "").startsWith("Carta")).reduce((a, r) => a + cent(r.totale), 0);
+            const mappa = new Map();
+            let pezzi = 0, piattiCucina = 0, pezziBar = 0;
+            conti.forEach(r => (r.ordini || []).forEach(o => {
+                const c = chiaveProdotto(o);
+                if (!mappa.has(c)) mappa.set(c, { nome: o.nome, qta: 0, cent: 0 });
+                const e = mappa.get(c);
+                e.qta += 1; e.cent += cent(o.prezzo);
+                pezzi += 1;
+                if (o.inCucina) piattiCucina += 1;
+                if (o.inBar) pezziBar += 1;
+            }));
+            const euro = (c) => "€ " + (c / 100).toFixed(2);
+            const card = (titolo, valore, colore) => `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-center">
+                <div class="text-[10px] uppercase font-bold text-slate-400">${titolo}</div>
+                <div class="text-lg font-black ${colore}">${valore}</div></div>`;
+            const righe = [...mappa.values()].sort((a, b) => b.qta - a.qta || b.cent - a.cent).map(e => `
+                <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5">
+                    <span class="text-sm text-slate-100 min-w-0 truncate"><span class="font-black text-amber-400 mr-1">${e.qta}×</span>${esc(e.nome)}</span>
+                    <span class="text-xs font-bold text-slate-400 shrink-0">${euro(e.cent)}</span>
+                </div>`).join("");
+            box.innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                    ${card("Conti chiusi", conti.length, "text-slate-100")}
+                    ${card("Incasso", euro(incasso), "text-emerald-400")}
+                    ${card("Conto medio", conti.length ? euro(Math.round(incasso / conti.length)) : "€ 0.00", "text-slate-100")}
+                    ${card("Contanti", euro(contanti), "text-emerald-300")}
+                    ${card("Carta", euro(carta), "text-sky-300")}
+                    ${card("Piatti cucina / Bar", piattiCucina + " / " + pezziBar, "text-amber-300")}
+                </div>
+                <p class="text-xs font-black uppercase tracking-wide text-slate-400 mb-2">Cosa hanno mangiato e bevuto (${pezzi} pezzi)</p>
+                ${righe ? `<div class="space-y-1.5 max-h-[40vh] overflow-y-auto">${righe}</div>` : `<p class="text-xs text-slate-500 py-2">Nessun conto chiuso in questa data.</p>`}`;
+        }
+
         function contiOggi() {
             const oggi = new Date().toDateString();
             return appData.storico.filter(s => new Date(s.id).toDateString() === oggi);
@@ -4363,6 +4426,7 @@
                 renderizzaAdminOperatori();
                 renderizzaAdminNotePredefinite();
                 renderizzaAdminCategorieMenu();
+                try { renderReportAdmin(); } catch (e) {}
                 document.getElementById("admin-pin-input").value = appData.pinCorretto;
                 const cbBancone = document.getElementById("admin-bancone-attivo"); if (cbBancone) cbBancone.checked = Boolean(appData.banconeAttivo);
                 document.getElementById("admin-password-input").value = appData.adminPassword;
