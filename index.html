@@ -88,6 +88,12 @@
         .modal-max-height {
             max-height: 95dvh;
         }
+    
+        @keyframes lampeggio-prenotazione {
+            0%, 100% { background-color: rgba(220,38,38,.35); color: #fee2e2; box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+            50% { background-color: #facc15; color: #000000; box-shadow: 0 0 18px 4px rgba(250,204,21,.85); }
+        }
+        .pren-lampeggia { animation: lampeggio-prenotazione .8s infinite; }
     </style>
 </head>
 <body class="h-full flex flex-col font-sans select-none antialiased bg-slate-950 text-slate-100">
@@ -2049,7 +2055,7 @@
                         const pr = tav.prenotazione;
                         let nAnt = 0;
                         if (pr.slot) { const sl = getTavolo(pr.slot); if (sl.tavoloRif === i) nAnt = sl.ordini.filter(o => !o.bozza).length; }
-                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center gap-1.5 max-w-full bg-red-600/25 border border-red-500 text-red-100 font-bold text-sm px-2.5 py-1.5 rounded-xl active:scale-95 transition" title="Prenotazione"><span class="w-3 h-3 rounded-full bg-red-500 shrink-0 ${prenotazioneImminente(pr) ? "animate-pulse" : ""}"></span><span class="truncate">${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}</span></button>`;
+                        badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center gap-1.5 max-w-full bg-red-600/25 border border-red-500 text-red-100 font-bold text-sm px-2.5 py-1.5 rounded-xl active:scale-95 transition ${prenotazioneLampeggia(pr) ? "pren-lampeggia" : ""}" title="Prenotazione"><span class="w-3 h-3 rounded-full bg-red-500 shrink-0 ${prenotazioneImminente(pr) ? "animate-pulse" : ""}"></span><span class="truncate">${esc(pr.nome)}${pr.ora ? " " + esc(pr.ora) : ""}</span></button>`;
                         if (nAnt > 0) badgesHTML += `<span class="bg-amber-400 text-slate-950 font-black text-xs px-2 py-1.5 rounded-full" title="Ordine anticipato già mandato"><i class="fa-solid fa-utensils"></i> ${nAnt} anticipo</span>`;
                     } else {
                         badgesHTML += `<button type="button" onclick="event.stopPropagation(); apriPrenotazione(${i})" class="inline-flex items-center justify-center w-9 h-8 text-slate-100 bg-slate-700/60 border border-slate-400/60 rounded-xl text-base active:scale-95 transition" title="Prenota"><i class="fa-solid fa-calendar-plus"></i></button>`;
@@ -2162,7 +2168,20 @@
             return adesso >= t - 30 * 60000 && adesso <= t + 60 * 60000;
         }
 
-        setInterval(() => { try { renderizzaTavoli(); } catch (e) {} }, 60000);
+        // Targhetta intera che lampeggia da 5 minuti prima a 15 minuti dopo l'ora prenotata
+        function prenotazioneLampeggia(pren) {
+            const t = oraInTimestamp(pren && pren.ora, Date.now());
+            if (t === null) return false;
+            const adesso = Date.now();
+            return adesso >= t - 5 * 60000 && adesso <= t + 15 * 60000;
+        }
+        function prenotazioneLampeggiaTav(tav) {
+            let pr = tav && tav.prenotazione;
+            if ((!pr || !pr.ora) && tav && tav.tavoloRif) { const rif = getTavolo(tav.tavoloRif); if (rif) pr = rif.prenotazione; }
+            return prenotazioneLampeggia(pr);
+        }
+
+        setInterval(() => { try { renderizzaTavoli(); } catch (e) {} }, 15000);
 
         function ripristinaPrenotazioniDaSlot() {
             if (isApplyingRemote) return;
@@ -2375,7 +2394,7 @@
         function prenChipHTML(tav) {
             const t = prenTestoReparto(tav);
             if (!t) return "";
-            return `<span class="inline-flex items-center gap-1.5 ml-2 align-middle text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(t)}</span>`;
+            return `<span class="inline-flex items-center gap-1.5 ml-2 align-middle text-sm md:text-xl font-black text-red-200 bg-red-600/25 border border-red-500 rounded-full px-2.5 py-0.5 ${prenotazioneLampeggiaTav(tav) ? "pren-lampeggia" : ""}"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>${esc(t)}</span>`;
         }
 
         function minutiAllaPrenotazione(tav) {
