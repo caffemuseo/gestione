@@ -3460,11 +3460,18 @@
                 .sort((a,b) => String(a.prenotazione.ora||"99:99").localeCompare(String(b.prenotazione.ora||"99:99")));
             let aggiunte = 0;
             for (const tv of pren) {
+                // Cliente gia' arrivato (tavolo bloccato / ordine anticipato trasferito sul tavolo):
+                // niente avviso tratteggiato, l'ordine vero e' gia' in cucina/bar.
+                if (tv.prenotazione && tv.prenotazione.arrivata) continue;
                 const sl = (typeof slotDiPrenotazione === "function") ? slotDiPrenotazione(tv.id) : null;
                 const nAnt = sl ? sl.ordini.filter(o => !o.bozza).length : 0;
                 const nBozza = sl ? sl.ordini.filter(o => o.bozza).length : 0;
                 // Se l'anticipo e' gia' in attesa in questo reparto, la sua card c'e' gia' sopra
                 if (sl && (isC ? sl.statoCucina : sl.statoBar) === "in_attesa" && sl.ordini.length > 0) continue;
+                // Se sul tavolo vero e' gia' stato preso un ordine, il cliente e' arrivato:
+                // l'avviso tratteggiato non serve piu' e sparisce da cucina/bar
+                // (la prenotazione resta comunque sul tavolo nella mappa).
+                if (Array.isArray(tv.ordini) && tv.ordini.some(o => o.inviato)) continue;
                 const pr = tv.prenotazione;
                 const statoAnt = nAnt > 0 ? `Ordine anticipato: ${nAnt} art. (non in questo reparto o gia' pronto)`
                     : (nBozza > 0 ? `Ordine anticipato: ${nBozza} art. NON ancora inviato` : "Nessun ordine anticipato inserito");
