@@ -2604,7 +2604,7 @@
 
             const btnSposta = document.getElementById("btn-sposta-tavolo");
             const btnSepara = document.getElementById("btn-separa-gruppo"); if (btnSepara) btnSepara.classList.toggle("hidden", !inGruppoBancone(idTavolo));
-            if (btnSposta) { btnSposta.classList.toggle("hidden", Number(idTavolo) > 1000 && !isBancone(idTavolo)); const lblSposta = document.getElementById("txt-btn-sposta-tavolo"); if (lblSposta) lblSposta.textContent = isBancone(idTavolo) ? "Sposta / Unisci" : "Sposta"; }
+            if (btnSposta) { btnSposta.classList.toggle("hidden", Number(idTavolo) > 1000 && Number(idTavolo) <= 2000); const lblSposta = document.getElementById("txt-btn-sposta-tavolo"); if (lblSposta) lblSposta.textContent = isBancone(idTavolo) ? "Sposta / Unisci" : "Sposta"; }
             document.getElementById("btn-chiudi-conto").classList.toggle("hidden", isSlotAnticipato(idTavolo));
             document.getElementById("modal-tavolo").classList.remove("hidden");
         }
@@ -3963,14 +3963,21 @@
         // =========================================================================
         function apriModalSpostaTavolo() {
             if (!tavoloSelezionatoId) return;
-            const srcId = Number(tavoloSelezionatoId);
+            let srcId = Number(tavoloSelezionatoId);
+            // Dall'ordine anticipato (slot) si sposta la prenotazione del tavolo collegato
+            if (srcId > 2000 && !isBancone(srcId)) { const rif = getTavolo(srcId).tavoloRif; if (rif) srcId = Number(rif); }
             if (srcId > 1000 && !isBancone(srcId)) return;
             const tavSrc = getTavolo(srcId);
-            if (!tavSrc || tavSrc.ordini.length === 0) {
-                alert("Non c'è alcun ordine da spostare su questo tavolo.");
+            if (!tavSrc || (tavSrc.ordini.length === 0 && !tavSrc.prenotazione)) {
+                alert("Non c'è alcun ordine o prenotazione da spostare su questo tavolo.");
                 return;
             }
-            document.getElementById("sposta-tavolo-sottotitolo").textContent = `Da ${nomeTavolo(srcId)} (${tavSrc.ordini.length} art. • € ${sommaEuro(tavSrc.ordini).toFixed(2)})`;
+            const slSrc = slotDiPrenotazione(srcId);
+            const nAnt = slSrc ? slSrc.ordini.length : 0;
+            document.getElementById("sposta-tavolo-sottotitolo").textContent = `Da ${nomeTavolo(srcId)}` +
+                (tavSrc.prenotazione ? ` • Prenotazione ${tavSrc.prenotazione.nome || ""} ${tavSrc.prenotazione.ora || ""}` : "") +
+                (nAnt ? ` • ${nAnt} in anticipo` : "") +
+                (tavSrc.ordini.length ? ` • ${tavSrc.ordini.length} art. € ${sommaEuro(tavSrc.ordini).toFixed(2)}` : "");
 
             const lista = document.getElementById("lista-destinazioni-tavolo");
             lista.innerHTML = "";
@@ -3988,7 +3995,7 @@
                 btn.innerHTML = `
                     <div class="font-black text-sm ${occupato ? "text-rose-300" : "text-emerald-300"}">Tavolo ${destId}</div>
                     <div class="text-[11px] ${occupato ? "text-rose-200/80" : "text-emerald-200/80"} mt-0.5">
-                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}
+                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}${tavDest.prenotazione ? ` • 🔴 ${esc(tavDest.prenotazione.nome || "")} ${esc(tavDest.prenotazione.ora || "")}` : ""}
                     </div>
                 `;
                 lista.appendChild(btn);
@@ -4006,7 +4013,7 @@
                 btn.innerHTML = `
                     <div class="font-black text-sm ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(destId)}</div>
                     <div class="text-[11px] ${occupato ? "text-rose-200/80" : "text-emerald-200/80"} mt-0.5">
-                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}
+                        ${occupato ? `Occupato (${tavDest.ordini.length} art. • € ${sommaEuro(tavDest.ordini).toFixed(2)})` : "Libero"}${tavDest.prenotazione ? ` • 🔴 ${esc(tavDest.prenotazione.nome || "")} ${esc(tavDest.prenotazione.ora || "")}` : ""}
                     </div>
                 `;
                 lista.appendChild(btn);
@@ -4022,13 +4029,17 @@
         function eseguiSpostaTavolo(srcId, destId) {
             const tavSrc = getTavolo(srcId);
             const tavDest = getTavolo(destId);
-            if (!tavSrc || tavSrc.ordini.length === 0) return;
+            if (!tavSrc || (tavSrc.ordini.length === 0 && !tavSrc.prenotazione)) return;
+            if (tavSrc.prenotazione && tavDest.prenotazione) {
+                alert(`${nomeTavolo(destId)} ha già la prenotazione di ${tavDest.prenotazione.nome || ""} ${tavDest.prenotazione.ora || ""}.\nScegli un tavolo senza prenotazione, oppure sposta prima quella.`);
+                return;
+            }
 
             const destOccupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
             const nomeSrc = (tavSrc.nomeCliente || "").trim();
             // Prenotazione, persone e ritiro seguono l'ordine sul nuovo tavolo
             const prenSrcSposta = tavSrc.prenotazione ? JSON.parse(JSON.stringify(tavSrc.prenotazione)) : null;
-            const personeSrc = tavSrc.persone || null;
+            const personeSrc = tavSrc.persone || (tavSrc.prenotazione && tavSrc.prenotazione.persone) || null;
             const oraRitiroSrc = tavSrc.oraRitiro || "";
             const slotSrcId = prenSrcSposta && prenSrcSposta.slot ? Number(prenSrcSposta.slot) : null;
             if (destOccupato && isBancone(srcId) && isBancone(destId)) {
@@ -4126,7 +4137,7 @@
             renderizzaVistaCucina();
             renderizzaVistaBar();
             aggiornaBadgeRepartiHeader();
-            mostraNotificaBanner(destOccupato ? `ORDINI UNITI SU ${nomeTavolo(destId).toUpperCase()}!` : `ORDINE SPOSTATO DA ${nomeTavolo(srcId).toUpperCase()} A ${nomeTavolo(destId).toUpperCase()}!`);
+            mostraNotificaBanner(destOccupato ? `ORDINI UNITI SU ${nomeTavolo(destId).toUpperCase()}!` : `${prenSrcSposta ? "PRENOTAZIONE" : "ORDINE"} SPOSTATA DA ${nomeTavolo(srcId).toUpperCase()} A ${nomeTavolo(destId).toUpperCase()}!`);
         }
 
         function apriDettaglioTavoloCorrente() {
