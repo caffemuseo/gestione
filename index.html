@@ -145,14 +145,15 @@
         <i class="fa-solid fa-bell text-lg animate-bounce"></i>
         <span id="testo-notifica-cucina">ORDINE PRONTO!</span>
     </div>
-    <div id="popup-nuovo-ordine" style="display:none;z-index:9999" class="fixed inset-0 bg-red-600/95 items-center justify-center p-4" role="alertdialog" aria-modal="true">
-      <div class="w-full max-w-2xl bg-slate-950 border-4 border-yellow-300 rounded-3xl p-6 text-center shadow-2xl pren-lampeggia">
-        <div id="popup-ordine-reparto" class="text-3xl md:text-5xl font-black text-yellow-300">🔔 NUOVO ORDINE</div>
-        <div id="popup-ordine-titolo" class="mt-3 text-2xl md:text-4xl font-black text-white"></div>
-        <div id="popup-ordine-articoli" class="mt-4 text-xl md:text-3xl font-bold text-slate-100 space-y-1"></div>
-        <div id="popup-ordine-coda" class="mt-3 text-base font-bold text-amber-300"></div>
-        <button type="button" onclick="chiudiPopupNuovoOrdine()" class="mt-6 w-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-black text-2xl md:text-3xl py-5 rounded-2xl">✓ HO VISTO</button>
+    <div id="popup-nuovo-ordine" style="display:none;z-index:9999;position:fixed;top:10px;right:10px;width:min(10cm,calc(100vw - 20px));min-height:5cm;max-height:calc(100vh - 20px)" role="alertdialog" aria-live="assertive">
+      <div class="w-full bg-slate-950 border-4 border-yellow-300 rounded-2xl p-3 text-center shadow-2xl pren-lampeggia" style="min-height:5cm;display:flex;flex-direction:column;justify-content:center">
+        <div id="popup-ordine-reparto" class="text-xl md:text-2xl font-black text-yellow-300 leading-tight">🔔 NUOVO ORDINE</div>
+        <div id="popup-ordine-titolo" class="mt-1 text-lg md:text-xl font-black text-white leading-tight"></div>
+        <div id="popup-ordine-articoli" class="mt-2 text-base md:text-lg font-bold text-slate-100 leading-snug" style="overflow-y:auto;max-height:35vh"></div>
+        <div id="popup-ordine-coda" class="mt-1 text-xs font-bold text-amber-300"></div>
+        <button type="button" onclick="chiudiPopupNuovoOrdine()" class="mt-3 w-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-black text-lg py-2.5 rounded-xl">✓ HO VISTO</button>
       </div>
+    </div>
     </div>
 
     <!-- HEADER BAR COMPATTA UNIFICATA -->
@@ -1229,7 +1230,7 @@
             document.getElementById("popup-ordine-titolo").textContent=item.titolo+(item.nome?" • "+item.nome.toUpperCase():"")+(item.ora?" • RITIRO "+item.ora:"");
             document.getElementById("popup-ordine-articoli").innerHTML=item.articoli.map(a=>`<div>${esc(a)}</div>`).join("")||"<div>Nuova comanda</div>";
             document.getElementById("popup-ordine-coda").textContent=codaPopupOrdini.length?("Altri "+codaPopupOrdini.length+" ordini in attesa di conferma"):"";
-            box.style.display="flex";
+            box.style.display="block";
             emettiSuonoNotifica(); setTimeout(emettiSuonoNotifica,450);
             if("vibrate" in navigator) navigator.vibrate([300,120,300,120,300]);
         }
@@ -4025,6 +4026,11 @@
 
             const destOccupato = Array.isArray(tavDest.ordini) && tavDest.ordini.length > 0 && tavDest.stato !== "libero";
             const nomeSrc = (tavSrc.nomeCliente || "").trim();
+            // Prenotazione, persone e ritiro seguono l'ordine sul nuovo tavolo
+            const prenSrcSposta = tavSrc.prenotazione ? JSON.parse(JSON.stringify(tavSrc.prenotazione)) : null;
+            const personeSrc = tavSrc.persone || null;
+            const oraRitiroSrc = tavSrc.oraRitiro || "";
+            const slotSrcId = prenSrcSposta && prenSrcSposta.slot ? Number(prenSrcSposta.slot) : null;
             if (destOccupato && isBancone(srcId) && isBancone(destId)) {
                 const membri = [...new Set([...gruppoDi(srcId), ...gruppoDi(destId)])].sort((a,b)=>a-b);
                 const ok = confirm(`UNIRE ${membri.map(nomeTavolo).join(" + ")} in UN unico conto?\n\nTutti i posti restano ROSSI / occupati (es. ${membri.map(m=>m-3000).join(" + ")}).\nChiudere il conto chiude tutto il gruppo.\nPer tornare indietro usa "Separa" dentro un posto.`);
@@ -4040,6 +4046,9 @@
                 const ok = confirm(`Il ${nomeTavolo(destId)} è già occupato (€ ${sommaEuro(tavDest.ordini).toFixed(2)}).\n\nVuoi UNIRE l'ordine di ${nomeTavolo(srcId)}${nomeSrc ? " (" + nomeSrc + ")" : ""} a ${nomeTavolo(destId)}?\nSe confermi, gli articoli si sommano in UN unico conto su ${nomeTavolo(destId)}.`);
                 if (!ok) return;
                 if (!tavDest.nomeCliente && nomeSrc) tavDest.nomeCliente = nomeSrc;
+                if (!tavDest.prenotazione && prenSrcSposta) tavDest.prenotazione = prenSrcSposta;
+                if (!tavDest.persone && personeSrc) tavDest.persone = personeSrc;
+                if (!tavDest.oraRitiro && oraRitiroSrc) tavDest.oraRitiro = oraRitiroSrc;
 
                 tavDest.ordini = tavDest.ordini.concat(JSON.parse(JSON.stringify(tavSrc.ordini)));
                 if (tavSrc.notaOrdine) {
@@ -4068,13 +4077,15 @@
                     tavDest.operatoreApertura = tavSrc.operatoreApertura || tavDest.operatore;
                 }
             } else {
-                const prenDest = tavDest.prenotazione;
+                const prenDest = prenSrcSposta || tavDest.prenotazione;
                 const ordiniCopia = JSON.parse(JSON.stringify(tavSrc.ordini));
                 appData.tavoli[keyTavolo(destId)] = {
                     id: Number(destId),
                     prenotazione: prenDest,
                     tavoloRif: null,
                     nomeCliente: nomeSrc,
+                    oraRitiro: oraRitiroSrc,
+                    persone: personeSrc,
                     stato: "occupato",
                     ordini: ordiniCopia,
                     statoCucina: tavSrc.statoCucina || null,
@@ -4095,11 +4106,20 @@
                 };
             }
 
-            const prenSrc = tavSrc.prenotazione;
-            appData.tavoli[keyTavolo(srcId)] = creaTavoloLibero(srcId, prenSrc);
+            // La prenotazione si e' spostata col cliente: sul tavolo di partenza non resta niente
+            appData.tavoli[keyTavolo(srcId)] = creaTavoloLibero(srcId);
+            const idsDaSalvare = [srcId, destId];
+            if (slotSrcId) {
+                const sl = getTavolo(slotSrcId);
+                if (sl && Number(sl.tavoloRif) === Number(srcId)) {
+                    sl.tavoloRif = Number(destId);
+                    if (prenSrcSposta) sl.prenotazione = JSON.parse(JSON.stringify(prenSrcSposta));
+                    idsDaSalvare.push(slotSrcId);
+                }
+            }
 
             chiudiModalSpostaTavolo();
-            salvaTavoliInsieme([srcId, destId]);
+            salvaTavoliInsieme(idsDaSalvare);
             controllaNuoviOrdiniInArrivo();
             apriModalTavolo(destId);
             renderizzaTavoli();
