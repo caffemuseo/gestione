@@ -145,6 +145,15 @@
         <i class="fa-solid fa-bell text-lg animate-bounce"></i>
         <span id="testo-notifica-cucina">ORDINE PRONTO!</span>
     </div>
+    <div id="popup-nuovo-ordine" class="hidden fixed inset-0 z-[200] bg-red-600/95 flex items-center justify-center p-4" role="alertdialog" aria-modal="true">
+      <div class="w-full max-w-2xl bg-slate-950 border-4 border-yellow-300 rounded-3xl p-6 text-center shadow-2xl pren-lampeggia">
+        <div id="popup-ordine-reparto" class="text-3xl md:text-5xl font-black text-yellow-300">🔔 NUOVO ORDINE</div>
+        <div id="popup-ordine-titolo" class="mt-3 text-2xl md:text-4xl font-black text-white"></div>
+        <div id="popup-ordine-articoli" class="mt-4 text-xl md:text-3xl font-bold text-slate-100 space-y-1"></div>
+        <div id="popup-ordine-coda" class="mt-3 text-base font-bold text-amber-300"></div>
+        <button type="button" onclick="chiudiPopupNuovoOrdine()" class="mt-6 w-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-black text-2xl md:text-3xl py-5 rounded-2xl">✓ HO VISTO</button>
+      </div>
+    </div>
 
     <!-- HEADER BAR COMPATTA UNIFICATA -->
     <header class="bg-slate-900 border-b border-slate-800 px-3 py-2.5 flex flex-col gap-2 shrink-0 relative z-20">
@@ -1173,14 +1182,66 @@
             return `Tavolo ${id}`;
         }
 
+
+        function normalizzaOraRitiro(v){ const m=String(v||"").trim().match(/^(\d{1,2})[:.,hH](\d{2})$/); if(!m) return ""; const h=Number(m[1]),mi=Number(m[2]); if(h>23||mi>59) return ""; return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0"); }
+        function estraiNomeEOraRitiro(testo){ let t=String(testo||"").trim(); const m=t.match(/(\d{1,2})[:.,](\d{2})\b/); let ora=""; if(m){ ora=normalizzaOraRitiro(m[1]+":"+m[2]); if(ora) t=t.replace(m[0]," ").replace(/\s+/g," ").replace(/[\s\-•]+$/,"").trim(); } return {nome:t.slice(0,40),ora}; }
+        function minutiAlRitiro(tav){ if(!tav||!tav.oraRitiro) return null; const m=String(tav.oraRitiro).match(/^(\d{2}):(\d{2})$/); if(!m) return null; const n=new Date(); return (Number(m[1])*60+Number(m[2]))-(n.getHours()*60+n.getMinutes()); }
+        function clienteRepartoHTML(tav){
+            const isAsp=Number(tav.id)>1000&&Number(tav.id)<=2000;
+            const parti=estraiNomeEOraRitiro(tav.nomeCliente||"");
+            const nome=parti.nome; const ora=tav.oraRitiro||parti.ora;
+            if(!nome&&!ora) return "";
+            const diff=minutiAlRitiro({oraRitiro:ora});
+            const urgente=diff!==null&&diff<=5&&diff>=-180;
+            const quando=diff===null?"":(diff>1?`tra ${diff} min`:(diff===1?"tra 1 min":(diff===0?"ORA":`${-diff} min fa`)));
+            return `<div class="mb-3 rounded-xl border-2 ${urgente?"border-yellow-300 bg-yellow-400 text-slate-950 pren-lampeggia":"border-amber-400/70 bg-amber-400/15 text-amber-200"} px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              ${nome?`<span class="text-xl md:text-3xl font-black uppercase">👤 ${esc(nome)}</span>`:""}
+              ${ora?`<span class="text-xl md:text-3xl font-black">🕐 ${isAsp?"RITIRO":"ARRIVO"} ${esc(ora)}${quando?` <span class="text-base md:text-xl">(${quando})</span>`:""}</span>`:""}
+            </div>`;
+        }
+        // ---- POPUP NUOVO ORDINE cucina/bar: resta finche' non toccano HO VISTO ----
+        let codaPopupOrdini=[]; let popupOrdineAttivo=false;
+        function vistaRepartoAperta(reparto){
+            const ids=reparto==="CUCINA"?["modal-vista-cucina"]:["modal-vista-bar"];
+            return ids.some(id=>{const e=document.getElementById(id); return e&&!e.classList.contains("hidden")&&e.offsetParent!==null;});
+        }
+        function mostraPopupNuovoOrdine(reparto,idTavolo){
+            const r=ruoloDispositivo();
+            if(!(r==="cucina"||r==="bar"||vistaRepartoAperta(reparto))) return;
+            const tav=getTavolo(idTavolo);
+            const isCucina=reparto==="CUCINA";
+            const righe=raggruppaArticoli((tav.ordini||[]).filter(o=>isCucina?(isProdottoCucina(o)&&o.inviatoCucina&&!o.prontoCucina):(isProdottoBar(o)&&o.inviatoBar&&!o.prontoBar)));
+            const parti=estraiNomeEOraRitiro(tav.nomeCliente||""); const ora=tav.oraRitiro||parti.ora;
+            codaPopupOrdini.push({reparto,titolo:nomeTavolo(idTavolo).toUpperCase(),nome:parti.nome,ora,articoli:righe.map(a=>(a.quantita>1?a.quantita+"× ":"")+a.nome+(a.nota?" ("+a.nota+")":""))});
+            if(!popupOrdineAttivo) prossimoPopupOrdine();
+        }
+        function prossimoPopupOrdine(){
+            const box=document.getElementById("popup-nuovo-ordine"); if(!box) return;
+            const item=codaPopupOrdini.shift();
+            if(!item){popupOrdineAttivo=false;box.classList.add("hidden");return;}
+            popupOrdineAttivo=true;
+            document.getElementById("popup-ordine-reparto").textContent="🔔 NUOVO ORDINE "+item.reparto;
+            document.getElementById("popup-ordine-titolo").textContent=item.titolo+(item.nome?" • "+item.nome.toUpperCase():"")+(item.ora?" • RITIRO "+item.ora:"");
+            document.getElementById("popup-ordine-articoli").innerHTML=item.articoli.map(a=>`<div>${esc(a)}</div>`).join("")||"<div>Nuova comanda</div>";
+            document.getElementById("popup-ordine-coda").textContent=codaPopupOrdini.length?("Altri "+codaPopupOrdini.length+" ordini in attesa di conferma"):"";
+            box.classList.remove("hidden");
+            emettiSuonoNotifica(); setTimeout(emettiSuonoNotifica,450);
+            if("vibrate" in navigator) navigator.vibrate([300,120,300,120,300]);
+        }
+        function chiudiPopupNuovoOrdine(){ prossimoPopupOrdine(); }
+
         function nuovoAsporto() {
             for (let i = 1; i <= NUM_ASPORTO; i++) {
                 const idAsp = 1000 + i;
                 if (getTavolo(idAsp).ordini.length === 0) {
                     const nome = prompt(`Nome cliente per Asporto ${i} (facoltativo):`);
                     if (nome === null) return;
+                    const partiAsp = estraiNomeEOraRitiro(nome);
+                    const oraIn = prompt(`Orario di ritiro Asporto ${i} (es. 13:15, facoltativo):`, partiAsp.ora || "");
+                    if (oraIn === null) return;
                     const tav = getTavolo(idAsp);
-                    tav.nomeCliente = nome.trim().slice(0, 40);
+                    tav.nomeCliente = partiAsp.nome;
+                    tav.oraRitiro = normalizzaOraRitiro(oraIn) || partiAsp.ora;
                     apriModalTavolo(idAsp);
                     return;
                 }
@@ -1195,7 +1256,11 @@
             const tav = getTavolo(n);
             const nuovo = prompt(`Nome cliente per Asporto ${n - 1000}:`, tav.nomeCliente || "");
             if (nuovo === null) return;
-            tav.nomeCliente = nuovo.trim().slice(0, 40);
+            const partiAsp = estraiNomeEOraRitiro(nuovo);
+            const oraIn = prompt(`Orario di ritiro Asporto ${n - 1000} (es. 13:15, vuoto = nessun orario):`, tav.oraRitiro || partiAsp.ora || "");
+            if (oraIn === null) return;
+            tav.nomeCliente = partiAsp.nome;
+            tav.oraRitiro = normalizzaOraRitiro(oraIn);
             aggiornaTitoloModalTavolo();
             if (tav.ordini.length > 0) salvaTavoloSuCloud(n);
             renderizzaTavoli();
@@ -1280,6 +1345,7 @@
                 prenotazione: normalizzaPrenotazione(prenotazione),
                 tavoloRif: Number(tavoloRif) || null,
                 nomeCliente: String(nomeClienteDaMantenere || "").trim().slice(0, 40),
+                oraRitiro: "",
                 persone: null,
                 gruppoBancone: null,
                 id: Number(id),
@@ -1307,6 +1373,7 @@
                 prenotazione: normalizzaPrenotazione(raw.prenotazione),
                 tavoloRif: Number(raw.tavoloRif) || null,
                 nomeCliente: String(raw.nomeCliente || "").trim().slice(0, 40),
+                oraRitiro: normalizzaOraRitiro(raw.oraRitiro || (Number(id)>1000 && Number(id)<=2000 ? (estraiNomeEOraRitiro(raw.nomeCliente||"").ora) : "")),
                 persone: Number(raw.persone) || null,
                 gruppoBancone: (Array.isArray(raw.gruppoBancone) && raw.gruppoBancone.length > 1) ? [...new Set(raw.gruppoBancone.map(Number))].sort((a,b)=>a-b) : null,
                 stato: isOccupato ? "occupato" : "libero",
@@ -1596,6 +1663,7 @@
             if (r === "cameriere" || (r === "cucina" && reparto !== "CUCINA") || (r === "bar" && reparto !== "BAR")) return;
             const msg = `NUOVO ORDINE ${reparto} - ${nomeTavolo(idTavolo).toUpperCase()}!`;
             mostraNotificaBanner(msg);
+            mostraPopupNuovoOrdine(reparto, idTavolo);
             emettiSuonoNotifica();
             if ("vibrate" in navigator) {
                 navigator.vibrate([250, 120, 250]);
@@ -2109,7 +2177,7 @@
                 try{
                   const notaSito = String(tav.notaOrdine || "");
                   const partiCard = [];
-                  if (tav.nomeCliente) partiCard.push("Nome " + tav.nomeCliente);
+                  if (tav.nomeCliente) partiCard.push("Nome " + estraiNomeEOraRitiro(tav.nomeCliente).nome); if (tav.oraRitiro) partiCard.push("Ritiro " + tav.oraRitiro);
                   if (notaSito.indexOf("SITO") >= 0){
                     sitoBadge = '<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full">SITO</span>';
                     const dopoArrivo = notaSito.split("Arrivo")[1] || "";
@@ -2123,7 +2191,7 @@
                 const cestinoNome = (tav.nomeCliente && !(tav.ordini||[]).length) ? ' <button type="button" onclick="event.stopPropagation(); eliminaNomeTavolo(' + i + ')" class="ml-1 bg-rose-600 text-white text-[11px] font-black px-1.5 py-0.5 rounded-lg" title="Togli il nome">X</button>' : "";
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-1 flex-wrap mb-0.5">
-                        <span class="min-w-0 flex-1"><span class="block font-bold text-base ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>${sitoRiga}${tav.nomeCliente ? `<span class="block text-sm font-bold text-amber-300">• ${esc(tav.nomeCliente)}${cestinoNome}</span>` : ""}</span>
+                        <span class="min-w-0 flex-1"><span class="block font-bold text-base ${occupato ? "text-rose-300" : "text-emerald-300"}">${nomeTavolo(i)}</span>${sitoRiga}${(!sitoRiga && tav.nomeCliente) ? `<span class="block text-sm font-bold text-amber-300">• ${esc(estraiNomeEOraRitiro(tav.nomeCliente).nome)}${cestinoNome}</span>` : (cestinoNome ? `<span class="block">${cestinoNome}</span>` : "")}</span>
                         <div class="flex items-center gap-1 flex-wrap justify-end">${sitoBadge}${badgesHTML}</div>
                     </div>
                     <div class="my-0.5">
@@ -3529,7 +3597,7 @@
                                     </button>
                                 </div>
                             </div>
-                            ${notaOrdineHTML(tav)}<ul class="space-y-1 mb-4">${listaHTML}</ul>
+                            ${clienteRepartoHTML(tav)}${notaOrdineHTML(tav)}<ul class="space-y-1 mb-4">${listaHTML}</ul>
                         </div>
                         <button type="button" onclick="segnaOrdineProntoCucina(${tav.id})" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black py-4 rounded-xl text-sm md:text-xl tracking-wider uppercase transition flex items-center justify-center gap-2 shadow-lg">
                             <i class="fa-solid fa-circle-check text-base"></i> PRONTO CUCINA
@@ -3820,7 +3888,7 @@
                                     </button>
                                 </div>
                             </div>
-                            ${notaOrdineHTML(tav)}<ul class="space-y-1 mb-4">${listaHTML}</ul>
+                            ${clienteRepartoHTML(tav)}${notaOrdineHTML(tav)}<ul class="space-y-1 mb-4">${listaHTML}</ul>
                         </div>
                         <button type="button" onclick="segnaOrdineProntoBar(${tav.id})" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black py-4 rounded-xl text-sm md:text-xl tracking-wider uppercase transition flex items-center justify-center gap-2 shadow-lg">
                             <i class="fa-solid fa-circle-check text-base"></i> PRONTO BAR
