@@ -145,7 +145,7 @@
         <i class="fa-solid fa-bell text-lg animate-bounce"></i>
         <span id="testo-notifica-cucina">ORDINE PRONTO!</span>
     </div>
-    <div id="popup-nuovo-ordine" class="hidden fixed inset-0 z-[200] bg-red-600/95 flex items-center justify-center p-4" role="alertdialog" aria-modal="true">
+    <div id="popup-nuovo-ordine" style="display:none;z-index:9999" class="fixed inset-0 bg-red-600/95 items-center justify-center p-4" role="alertdialog" aria-modal="true">
       <div class="w-full max-w-2xl bg-slate-950 border-4 border-yellow-300 rounded-3xl p-6 text-center shadow-2xl pren-lampeggia">
         <div id="popup-ordine-reparto" class="text-3xl md:text-5xl font-black text-yellow-300">🔔 NUOVO ORDINE</div>
         <div id="popup-ordine-titolo" class="mt-3 text-2xl md:text-4xl font-black text-white"></div>
@@ -1202,12 +1202,17 @@
         // ---- POPUP NUOVO ORDINE cucina/bar: resta finche' non toccano HO VISTO ----
         let codaPopupOrdini=[]; let popupOrdineAttivo=false;
         function vistaRepartoAperta(reparto){
+            // NB: modal-vista-* e' position:fixed, offsetParent e' sempre null: controllare display/hidden
             const ids=reparto==="CUCINA"?["modal-vista-cucina"]:["modal-vista-bar"];
-            return ids.some(id=>{const e=document.getElementById(id); return e&&!e.classList.contains("hidden")&&e.offsetParent!==null;});
+            return ids.some(id=>{const e=document.getElementById(id); return !!e&&!e.classList.contains("hidden")&&getComputedStyle(e).display!=="none";});
         }
         function mostraPopupNuovoOrdine(reparto,idTavolo){
             const r=ruoloDispositivo();
-            if(!(r==="cucina"||r==="bar"||vistaRepartoAperta(reparto))) return;
+            const ruoloOk=(r==="cucina"&&reparto==="CUCINA")||(r==="bar"&&reparto==="BAR");
+            // Popup se: ruolo cucina/bar del reparto, OPPURE vista di quel reparto aperta
+            // (anche con ruolo "tutti", come sul tablet cucina), OPPURE ordine arrivato
+            // da un altro dispositivo mentre una vista reparto e' aperta.
+            if(!(ruoloOk||vistaRepartoAperta(reparto)||(typeof isApplyingRemote!=="undefined"&&isApplyingRemote&&(vistaRepartoAperta("CUCINA")||vistaRepartoAperta("BAR"))))) return;
             const tav=getTavolo(idTavolo);
             const isCucina=reparto==="CUCINA";
             const righe=raggruppaArticoli((tav.ordini||[]).filter(o=>isCucina?(isProdottoCucina(o)&&o.inviatoCucina&&!o.prontoCucina):(isProdottoBar(o)&&o.inviatoBar&&!o.prontoBar)));
@@ -1218,13 +1223,13 @@
         function prossimoPopupOrdine(){
             const box=document.getElementById("popup-nuovo-ordine"); if(!box) return;
             const item=codaPopupOrdini.shift();
-            if(!item){popupOrdineAttivo=false;box.classList.add("hidden");return;}
+            if(!item){popupOrdineAttivo=false;box.style.display="none";return;}
             popupOrdineAttivo=true;
             document.getElementById("popup-ordine-reparto").textContent="🔔 NUOVO ORDINE "+item.reparto;
             document.getElementById("popup-ordine-titolo").textContent=item.titolo+(item.nome?" • "+item.nome.toUpperCase():"")+(item.ora?" • RITIRO "+item.ora:"");
             document.getElementById("popup-ordine-articoli").innerHTML=item.articoli.map(a=>`<div>${esc(a)}</div>`).join("")||"<div>Nuova comanda</div>";
             document.getElementById("popup-ordine-coda").textContent=codaPopupOrdini.length?("Altri "+codaPopupOrdini.length+" ordini in attesa di conferma"):"";
-            box.classList.remove("hidden");
+            box.style.display="flex";
             emettiSuonoNotifica(); setTimeout(emettiSuonoNotifica,450);
             if("vibrate" in navigator) navigator.vibrate([300,120,300,120,300]);
         }
