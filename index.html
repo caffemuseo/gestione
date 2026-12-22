@@ -5084,7 +5084,8 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
           var c = r.split('*'); var qta = parseInt(c[0],10)||1;
           var pr = parseFloat(c[2])||0;
           var prezzoTxt = (pr % 1 === 0 ? String(pr) : pr.toFixed(2).replace('.',',')) + ' €';
-          for(var k=0;k<qta;k++) piatti.push({nome: decodeURIComponent((c[1]||'').replace(/_/g,' ')), prezzo: prezzoTxt});
+          var catMan = c[3]!==undefined ? decodeURIComponent((c[3]||'').replace(/_/g,' ')) : null;
+          for(var k=0;k<qta;k++) piatti.push({nome: decodeURIComponent((c[1]||'').replace(/_/g,' ')), prezzo: prezzoTxt, manuale: catMan!==null, categoria: catMan||''});
         });
         return { tipo: f[1]==='A' ? 'asporto' : 'locale',
                  posto: f[2]==='F' ? 'fuori' : (f[2]==='D' ? 'dentro' : ''),
@@ -5166,6 +5167,13 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
     var tav = getTavolo(tavoloImportSel);
     var righe = [], nonTrovati = [];
     datiImport.piatti.forEach(function(r){
+      if(r.manuale){
+        var nc = norm(r.categoria);
+        var catM = null;
+        (appData.menu||[]).forEach(function(cat){ var ncat=norm(cat.nome); if(!catM && nc && (ncat===nc || ncat.indexOf(nc)>=0 || nc.indexOf(ncat)>=0)) catM=cat; });
+        righe.push({ uuid: Date.now()+'_'+Math.random().toString(36).slice(2,6), id: 'man_'+Date.now()+'_'+Math.random().toString(36).slice(2,5), nome: r.nome, prezzo: 0, nota:'', manuale:true, categoria: catM?catM.nome:(r.categoria||''), inCucina: catM?Boolean(catM.inCucina):true, inBar: catM?Boolean(catM.inBar):false, bozza:true, inviatoCucina:false, inviatoBar:false });
+        return;
+      }
       var match = trovaProdottoMenu(r.nome);
       var prezzo = parsePrezzo(r.prezzo);
       if(match){
@@ -5211,7 +5219,7 @@ Scrivi la nota...;Write a note...;Écrivez la note...`.split("\n").forEach(r => 
       + (tipoImport==='locale' ? '<div class="flex justify-between mt-1"><span class="text-slate-400">Persone</span><b>'+String(datiImport.persone||'-')+'</b></div>' : '')
       + (datiImport.note ? '<div class="mt-1"><span class="text-slate-400">Note: </span><b>'+String(datiImport.note).replace(/</g,'&lt;')+'</b></div>' : '')
       + '</div><div class="mt-3 bg-slate-950 border border-slate-700 rounded-2xl p-3"><p class="text-xs font-black uppercase tracking-wide text-slate-400 mb-2">Piatti ('+datiImport.piatti.length+')</p>'
-      + datiImport.piatti.map(function(r,i){ var m=trovaProdottoMenu(r.nome); return '<div class="flex justify-between text-sm py-1 border-b border-slate-800 last:border-0"><span>'+(i+1)+'. '+String(r.nome).replace(/</g,'&lt;')+(m?'':' <span class="text-amber-300 text-xs">⚠️ non in menu</span>')+'</span><b class="text-amber-300">'+String(r.prezzo)+'</b></div>'; }).join('')
+      + datiImport.piatti.map(function(r,i){ if(r.manuale) return '<div class="flex justify-between text-sm py-1 border-b border-slate-800 last:border-0"><span>'+(i+1)+'. ✏️ '+(r.categoria?String(r.categoria).toUpperCase()+': ':'')+String(r.nome).replace(/</g,'&lt;')+'</span><b class="text-amber-300">da valutare</b></div>'; var m=trovaProdottoMenu(r.nome); return '<div class="flex justify-between text-sm py-1 border-b border-slate-800 last:border-0"><span>'+(i+1)+'. '+String(r.nome).replace(/</g,'&lt;')+(m?'':' <span class="text-amber-300 text-xs">⚠️ non in menu</span>')+'</span><b class="text-amber-300">'+String(r.prezzo)+'</b></div>'; }).join('')
       + '<div class="flex justify-between font-black mt-2"><span>Totale</span><span class="text-amber-300">'+totale.toFixed(2).replace('.',',')+' €</span></div></div>';
     document.getElementById('import-sito-dettagli').innerHTML = det;
     document.getElementById('import-tipo-locale').className = 'py-3 rounded-xl font-black text-sm ' + (tipoImport==='locale' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200');
