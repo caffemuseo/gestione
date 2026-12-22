@@ -1314,6 +1314,16 @@
             return centesimi / 100;
         }
 
+        // Prodotto manuale: in cucina/bar si vede anche la categoria scelta (es. PIADINE: crudo e squacquerone)
+        function nomeConCategoria(item) {
+            const nome = String(item.nome || "");
+            const cat = String(item.categoria || "").trim();
+            if (!item.manuale || !cat) return nome;
+            const radice = cat.toLowerCase().replace(/[aeiou]$/, "");
+            if (nome.toLowerCase().startsWith(cat.toLowerCase()) || nome.toLowerCase().startsWith(radice)) return nome;
+            return cat.toUpperCase() + ": " + nome;
+        }
+
         function raggruppaArticoli(listaOrdini) {
             const mappa = new Map();
             if (!Array.isArray(listaOrdini)) return [];
@@ -1323,7 +1333,7 @@
                 if (!mappa.has(chiave)) {
                     mappa.set(chiave, {
                         id: item.id,
-                        nome: item.nome,
+                        nome: nomeConCategoria(item),
                         prezzoUnitario: Number(item.prezzo) || 0,
                         nota: notaPulita,
                         quantita: 1,
