@@ -1339,6 +1339,8 @@
                         id: item.id,
                         nome: nomeConCategoria(item),
                         prezzoUnitario: Number(item.prezzo) || 0,
+                        manuale: Boolean(item.manuale),
+                        categoria: item.categoria || "",
                         nota: notaPulita,
                         quantita: 1,
                         indici: [idx]
@@ -2979,6 +2981,26 @@
             renderizzaTavoli();
         }
 
+        function modificaPrezzoManuale(idx) {
+            if (!tavoloSelezionatoId) return;
+            const tav = getTavolo(tavoloSelezionatoId);
+            const item = tav.ordini[idx];
+            if (!item) return;
+            const attuale = Number(item.prezzo) || 0;
+            const txt = prompt(`Prezzo per:\n${item.categoria ? item.categoria.toUpperCase() + ": " : ""}${item.nome}\n\nScrivi il prezzo in euro (es. 5,50)`, attuale > 0 ? String(attuale).replace(".", ",") : "");
+            if (txt === null) return;
+            const prezzo = parseFloat(String(txt).trim().replace(",", "."));
+            if (!isFinite(prezzo) || prezzo < 0) { alert("Prezzo non valido. Scrivi ad esempio 5,50"); return; }
+            const prezzoOk = Math.round(prezzo * 100) / 100;
+            // stessa riga manuale (anche se quantità > 1): stesso nome, categoria e nota
+            tav.ordini.forEach(o => {
+                if (o.manuale && o.nome === item.nome && (o.categoria || "") === (item.categoria || "") && (o.nota || "") === (item.nota || "")) o.prezzo = prezzoOk;
+            });
+            salvaTavoloSuCloud(tavoloSelezionatoId);
+            renderizzaListaOrdiniTavolo();
+            renderizzaTavoli();
+        }
+
         function renderizzaListaOrdiniTavolo() {
             renderizzaProdottiTab();
             const container = document.getElementById("lista-ordini-tavolo");
@@ -3010,7 +3032,9 @@
                             ${gruppo.nota ? `<div class="text-xs text-amber-400 font-semibold mt-1 break-words"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(gruppo.nota)}</div>` : ""}
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <span class="font-black text-amber-400 text-sm mr-1">€ ${subtotale.toFixed(2)}</span>
+                            ${gruppo.manuale
+                                ? `<button type="button" onclick="modificaPrezzoManuale(${primoIdx})" class="font-black text-sm mr-1 px-2.5 py-2 rounded-xl border ${gruppo.prezzoUnitario > 0 ? "bg-amber-500/15 border-amber-500/50 text-amber-300" : "bg-rose-500/20 border-rose-400 text-rose-200 pren-lampeggia"}" title="Tocca per mettere il prezzo">${gruppo.prezzoUnitario > 0 ? "€ " + subtotale.toFixed(2) + " ✏️" : "€ DA VALUTARE ✏️"}</button>`
+                                : `<span class="font-black text-amber-400 text-sm mr-1">€ ${subtotale.toFixed(2)}</span>`}
                             <button type="button" onclick="apriModalNota(${primoIdx})" class="w-9 h-9 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl flex items-center justify-center transition" title="Variante/Nota">
                                 <i class="fa-solid fa-pencil text-xs"></i>
                             </button>
