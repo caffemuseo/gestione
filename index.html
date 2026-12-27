@@ -675,7 +675,7 @@
                             <label class="block text-xs text-slate-400 mb-1">PIN Apertura POS (4 Cifre)</label>
                             <input type="password" id="admin-pin-input" maxlength="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
                         </div>
-                        <div>
+                        <div class="hidden">
                             <label class="block text-xs text-slate-400 mb-1">Password Amministratore</label>
                             <input type="password" id="admin-password-input" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
                         </div>
@@ -931,7 +931,6 @@
             nomeLocale: "Caffè Museo",
             logoBase64: "",
             pinCorretto: "1234",
-            adminPassword: "admin",
             operatoreCorrente: "Marco",
             operatori: ["Marco", "Sofia", "Luca", "Elena"],
             notePredefinite: ["Senza insalata", "Ben cotto", "Molto caldo", "Senza ghiaccio", "Al banco", "Asporto"],
@@ -1026,7 +1025,7 @@
         }
         function annullaUltimaChiusura() {
             if (!ultimoContoChiuso) { alert("Nessuna chiusura da annullare: non è stato chiuso nessun conto in questa sessione."); return; }
-            if (prompt("Password amministratore per annullare l'ultima chiusura:") !== appData.adminPassword) { alert("Password errata."); return; }
+            if (!richiediAdmin("Annullare l'ultima chiusura è riservato all'Admin.")) return;
             const snap = ultimoContoChiuso.snapshot;
             const occupatiOra = snap.filter(s => (getTavolo(s.id).ordini || []).length > 0);
             if (occupatiOra.length > 0 && !confirm(`Attenzione: ${occupatiOra.map(s => nomeTavolo(s.id)).join(", ")} ora ha già un ordine nuovo.\n\nAnnullare comunque l'ultima chiusura? L'ordine nuovo su quei tavoli verrà sostituito da quello riaperto.`)) return;
@@ -1425,10 +1424,7 @@
             appData.pinCorretto = String(appData.pinCorretto || "1234").trim();
             if (!/^\d{4}$/.test(appData.pinCorretto)) appData.pinCorretto = "1234";
 
-            appData.adminPassword = String(appData.adminPassword || "admin").trim();
-            if (!appData.adminPassword) appData.adminPassword = "admin";
-
-            if (!Array.isArray(appData.operatori) || appData.operatori.length === 0) {
+            delete appData.adminPassword; if (!Array.isArray(appData.operatori) || appData.operatori.length === 0) {
                 appData.operatori = ["Marco", "Sofia", "Luca", "Elena"];
             }
             if (!appData.operatori.includes(appData.operatoreCorrente)) {
@@ -1708,7 +1704,7 @@
             firebase.auth().onAuthStateChanged((user) => {
                 if (user) {
                     db = firebase.database();
-                    isFirebaseInitialized = true;
+                    isFirebaseInitialized = true; if (user.uid===ADMIN_UID) { try{ db.ref("barData/adminPassword").remove(); }catch(e){} }
                     document.getElementById("modal-login-cloud").classList.add("hidden");
                     caricaDatiIniziali();
                 } else {
@@ -1721,6 +1717,10 @@
         }
 
         
+
+const ADMIN_UID="Me3xCNjDPYYe5o80KgPvSmvBy0n1";
+function isAdmin(){ try{ const u=firebase.auth().currentUser; return !!u && u.uid===ADMIN_UID; }catch(e){ return false; } }
+function richiediAdmin(cosa){ if(isAdmin()) return true; alert("⛔ "+cosa+"\n\nQuesta funzione è riservata all'account Admin.\nSei collegato con un altro account: esci con l'omino in alto e rientra come Admin."); return false; }
 function nomeAccount(email){
   if(!email) return "Account";
   if(email.indexOf("+bar@")>=0) return "Bar";
@@ -1786,7 +1786,7 @@ function accediCloud() {
                     }
                 });
 
-                ["nomeLocale", "logoBase64", "pinCorretto", "adminPassword", "operatori", "pinOperatori", "notePredefinite", "totalTavoli", "menu", "tavoli"].forEach(k => {
+                ["nomeLocale", "logoBase64", "pinCorretto", "operatori", "pinOperatori", "notePredefinite", "totalTavoli", "menu", "tavoli"].forEach(k => {
                     db.ref("barData/" + k).on("value", (snap) => {
                         const v = snap.val();
                         if (v === null && k === "menu") { salvaDati(); return; }
@@ -4434,7 +4434,7 @@ function accediCloud() {
             const rec = appData.storico[idx];
             if (!rec) return;
             const descr = `${nomeTavolo(rec.tavolo)} • € ${Number(rec.totale).toFixed(2)} • chiuso ${rec.oraChiusura}`;
-            if (prompt(`Password amministratore per eliminare questa vendita:\n${descr}`) !== appData.adminPassword) { alert("Password errata."); return; }
+            if (!richiediAdmin("Eliminare una vendita è riservato all'Admin.")) return;
             if (!confirm(`Eliminare definitivamente questa vendita?\n${descr}\n\nNon potrà essere recuperata e verrà tolta dai totali.`)) return;
             appData.storico = appData.storico.filter(r => r.id !== rec.id);
             if (isFirebaseInitialized && db && rec.id !== undefined) db.ref("barData/storico/" + rec.id).remove();
@@ -4458,7 +4458,7 @@ function accediCloud() {
             const totale = (appData.storico || []).reduce((s, r) => s + Number(r.totale || 0), 0);
             const prima = appData.storico[appData.storico.length - 1];
             const ultima = appData.storico[0];
-            if (prompt(`Password amministratore per svuotare lo storico:\n\nStai per cancellare ${n} vendite per un totale di € ${totale.toFixed(2)}`) !== appData.adminPassword) { alert("Password errata."); return; }
+            if (!richiediAdmin("Svuotare lo storico è riservato all'Admin.")) return;
             if (!confirm(`1° CONFERMA - Cancellare tutto lo storico?\n\n${n} vendite • Totale € ${totale.toFixed(2)}\nDalla chiusura: ${prima ? prima.oraChiusura : "--"}\nAll'ultima: ${ultima ? ultima.oraChiusura : "--"}\n\nPrima di cancellare scarico in automatico il CSV, così resta una copia.`)) return;
             try { esportaStoricoCSV(); } catch(e) {}
             if (!confirm(`2° CONFERMA - ULTIMA OCCASIONE\n\nSe premi OK, ${n} vendite (€ ${totale.toFixed(2)}) spariscono per sempre.\nIl CSV è stato appena scaricato: controlla che ci sia nei Download.\n\nSei DAVVERO sicuro?`)) return;
@@ -4587,9 +4587,7 @@ function accediCloud() {
         // PANNELLO ADMIN (CON GESTIONE PRODOTTI ESAURITI)
         // =========================================================================
         function apriAdminModal() {
-            const pw = prompt("Inserisci la Password Amministratore:");
-            if (pw === appData.adminPassword) {
-                document.getElementById("admin-nome-locale-input").value = appData.nomeLocale || "Caffè Museo";
+            if (richiediAdmin("Il pannello Admin è riservato al tuo account.")) { document.getElementById("admin-nome-locale-input").value = appData.nomeLocale || "Caffè Museo";
                 renderizzaAnteprimaLogoAdmin();
                 renderizzaAdminOperatori();
                 renderizzaAdminNotePredefinite();
@@ -4597,10 +4595,7 @@ function accediCloud() {
                 try { renderReportAdmin(); } catch (e) {}
                 document.getElementById("admin-pin-input").value = appData.pinCorretto;
                 const cbBancone = document.getElementById("admin-bancone-attivo"); if (cbBancone) cbBancone.checked = Boolean(appData.banconeAttivo);
-                document.getElementById("admin-password-input").value = appData.adminPassword;
                 document.getElementById("modal-gestione-menu").classList.remove("hidden");
-            } else if (pw !== null) {
-                alert("Password Errata! Accesso negato.");
             }
         }
 
@@ -4940,15 +4935,12 @@ function accediCloud() {
 
         function salvaCredenzialiAdmin() {
             const pin = document.getElementById("admin-pin-input").value.trim();
-            const pw = document.getElementById("admin-password-input").value.trim();
-
-            if (pin.length === 4 && /^\d+$/.test(pin) && pw.length > 0) {
+            if (pin.length === 4 && /^\d+$/.test(pin) ) {
                 appData.pinCorretto = pin;
-                appData.adminPassword = pw;
                 salvaDati();
-                alert("Credenziali aggiornate con successo!");
+                alert("PIN aggiornato con successo!");
             } else {
-                alert("Il PIN deve essere di 4 cifre numeriche e la Password non vuota.");
+                alert("Il PIN deve essere di 4 cifre numeriche.");
             }
         }
 
