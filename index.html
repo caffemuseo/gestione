@@ -1718,7 +1718,7 @@
 
         
 
-const ADMIN_UID="Me3xCNjDPYYe5o80KgPvSmvBy0n1";
+const ADMIN_UID="sB0mwDvKulUSJEuFM4G6wmBMfwr2";
 function isAdmin(){ try{ const u=firebase.auth().currentUser; return !!u && u.uid===ADMIN_UID; }catch(e){ return false; } }
 function richiediAdmin(cosa){ if(isAdmin()) return true; alert("⛔ "+cosa+"\n\nQuesta funzione è riservata all'account Admin.\nSei collegato con un altro account: esci con l'omino in alto e rientra come Admin."); return false; }
 function nomeAccount(email){
