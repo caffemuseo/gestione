@@ -777,7 +777,7 @@
             <input id="login-email" type="email" autocomplete="username" placeholder="Email" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 mb-2 focus:outline-none focus:border-amber-500">
             <input id="login-password" type="password" autocomplete="current-password" placeholder="Password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 mb-3 focus:outline-none focus:border-amber-500">
             <button type="button" onclick="accediCloud()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs mb-2 transition">Accedi</button>
-            <button type="button" onclick="document.getElementById('modal-login-cloud').classList.add('hidden')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2 rounded-xl text-xs transition">Continua senza cloud</button>
+            <button type="button" onclick="passwordDimenticata()" class="w-full text-slate-400 hover:text-amber-400 font-semibold py-1.5 rounded-xl text-xs mb-1 transition">Password dimenticata?</button> <button type="button" onclick="document.getElementById('modal-login-cloud').classList.add('hidden')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2 rounded-xl text-xs transition">Continua senza cloud</button>
         </div>
     </div>
 
@@ -1738,6 +1738,15 @@ function esciCloud(){
   if(!confirm("Sei collegato come "+user.email+" ("+nomeAccount(user.email)+").\n\nVuoi uscire da questo dispositivo?\nDopo dovrai rientrare con email e password dell'account giusto (bar, cucina, camerieri o admin).")) return;
   try{ localStorage.removeItem("caffe_museo_pos_db"); }catch(e){}
   firebase.auth().signOut().catch(e=>alert("Uscita non riuscita: "+(e.message||e.code)));
+}
+
+function passwordDimenticata(){
+  const email=document.getElementById("login-email").value.trim();
+  if(!email){ alert("Scrivi prima l'email dell'account qui sopra, poi schiaccia di nuovo Password dimenticata."); return; }
+  if(!confirm("Invio l'email per reimpostare la password a:\n"+email+"\n\nLa vecchia password smetterà di funzionare appena imposti quella nuova dal link.")) return;
+  firebase.auth().sendPasswordResetEmail(email)
+    .then(()=>alert("✅ Email inviata a "+email+"\n\nApri il link che ti arriva e imposta la password nuova. Controlla anche in Spam/Promozioni."))
+    .catch(e=>alert("Invio non riuscito: "+(e.message||e.code)));
 }
 function accediCloud() {
             const email = document.getElementById("login-email").value.trim();
